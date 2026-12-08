@@ -1,0 +1,619 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Ink Raid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..700&display=swap">
+<style>
+/* One screen of paper: shapes fall in waves, the ink ship shoots up, upgrades rise as cards within thumb reach. */
+:root{
+  --paper:#F2F0EC; --deep:#E5E2DC; --ink:#1E1E1E; --muted:#86837D; --card:#FFFFFF; --hot:#FF4F00;
+  --font:'Bricolage Grotesque',ui-rounded,system-ui,-apple-system,sans-serif;
+  color-scheme:light;
+}
+html{box-sizing:border-box;height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{height:100%;margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:10px}
+#app{position:relative;height:100%;max-width:560px;margin:0 auto;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (pointer:fine){#cv{cursor:none}}
+.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:10px 10px 0 16px;pointer-events:none}
+.wave{font-weight:600;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.xp{flex:1;display:flex;flex-direction:column;gap:3px}
+.xp span{font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.xp b{display:block;height:6px;border-radius:3px;background:var(--deep);overflow:hidden}
+.xp i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+.hp{display:flex;gap:4px}
+.hp i{width:10px;height:10px;border-radius:50%;background:var(--hot)}
+.hp i.off{background:var(--deep)}
+.pause{pointer-events:auto;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.scrim{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px 22px;
+  background:rgba(242,240,236,.82);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheet{width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;animation:rise .35s cubic-bezier(.2,.85,.25,1)}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.sheet h2{margin:0;font-size:clamp(30px,8.6vw,40px);line-height:1.03;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+.sheet p{margin:0;font-size:17px;line-height:1.42;text-wrap:pretty}
+.sheet .sub{color:var(--muted);font-size:15px}
+.btn{height:54px;border-radius:16px;background:var(--deep);font-weight:600;font-size:17px}
+.btn.hot{background:var(--ink);color:#fff}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;text-align:left;padding:14px 16px;border-radius:18px;background:var(--card);box-shadow:0 0 0 1px rgba(30,30,30,.08)}
+.card svg{width:44px;height:44px}
+.card b{display:block;font-size:18px;letter-spacing:-.01em}
+.card span{font-size:14px;color:var(--muted)}
+.card.sup{box-shadow:0 0 0 2px var(--hot)}
+.card i{display:block;font-style:normal;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--hot);font-weight:600}
+.count{font-size:72px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.btn:disabled{opacity:.45;cursor:default}
+.card em{font-style:normal;font-size:12px;color:var(--ink);background:var(--deep);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.pstats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pstats div{background:rgba(30,30,30,.05);border-radius:12px;padding:10px 12px}.pstats b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.pstats span{font-size:12px;color:#86837D}.pline{margin:4px 0 0!important;font-size:16px!important;line-height:1.4!important;min-height:4.2em;text-wrap:pretty}.pline span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#86837D;font-weight:600;margin-bottom:2px}
+</style>
+
+<div id="app">
+  <canvas id="cv" aria-label="Playfield"></canvas>
+  <header class="top">
+    <span class="wave" id="wave">Wave 1</span>
+    <span class="xp"><span id="lv">Level 1</span><b><i id="xpb"></i></b></span>
+    <span class="hp" id="hp" aria-label="Health"></span>
+    <button class="pause" id="pause" type="button" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="11" y="2" width="4" height="14" rx="1.5" fill="currentColor"/></svg></button>
+  </header>
+  <div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), cx = cv.getContext('2d');
+const C = {paper:'#F2F0EC', deep:'#E5E2DC', ink:'#1E1E1E', hot:'#FF4F00', blue:'#002FA7', green:'#0B6E4F', violet:'#5B3FD1', red:'#D7263D', muted:'#86837D'};
+const NUDGES = [
+  'You dodged shapes for {t}. Your shoulders have been up by your ears the whole time. Drop them.',
+  'Wave {w}. Nice reflexes. A game of catch with an actual person uses the same ones.',
+  '{k} shapes cleared. The real world has fewer enemies and better light.',
+  'That run took {t}. Long enough to make a proper cup of tea and drink it slowly.',
+  'Your thumb did a lot of flying. Give the rest of you a short walk.',
+  'That was a good one to stop on.',
+];
+
+/* ---------------- saved ---------------- */
+const KEY = 'inkraid.v1';
+let saved = {best: 0, runs: 0, nudge: 0, kills: 0, bosses: 0, time: 0, run: null};
+try { Object.assign(saved, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const storeLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+const store = () => { saved.updated = Date.now(); storeLocal(); cloudSave(); };
+/* ---------------- cloud save: signed-in claude.ai viewers keep progress across devices and restarts ----------------
+   One small private document per player. Written a few seconds after a change, and right away when the app
+   goes to the background; skipped when nothing changed. Browser storage stays as a fallback. */
+const CLOUD = {ref: null, timer: 0, busy: false, again: false, last: ''};
+function cloudSave(){ if (CLOUD.ref) { clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudPush, 3000); } }
+async function cloudPush(){
+  if (!CLOUD.ref) return;
+  clearTimeout(CLOUD.timer); CLOUD.timer = 0;
+  if (CLOUD.busy) { CLOUD.again = true; return; }
+  const body = JSON.stringify(cloudBody());
+  if (body === CLOUD.last) return;
+  CLOUD.busy = true;
+  try { await CLOUD.ref.set(JSON.parse(body)); CLOUD.last = body; }
+  catch (e) { if (!e || e.code !== 'unavailable' && e.code !== 'resource_exhausted') CLOUD.ref = null; }
+  CLOUD.busy = false;
+  if (CLOUD.again) { CLOUD.again = false; cloudPush(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && CLOUD.timer) cloudPush(); });
+addEventListener('pagehide', () => { if (CLOUD.timer) cloudPush(); });
+async function initCloud(name, apply){
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const ref = db.doc('data/users/' + uid + '/' + name), snap = await ref.get();
+    const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : null;
+    // the newer copy wins: the cloud one replaces this device's, or this device's goes up
+    if (d && d.saved && (d.updated || 0) > (saved.updated || 0)) { Object.assign(saved, d.saved); saved.updated = d.updated; storeLocal(); apply(); }
+    CLOUD.ref = ref; cloudPush();
+  } catch {}
+}
+const cloudBody = () => ({saved, updated: saved.updated || 0});
+
+
+const KEEP = ['wave', 'lvl', 'xp', 'need', 'hp', 'maxhp', 'taken', 'kills', 'ms', 'rate', 'shots', 'dmg', 'pierce', 'side', 'magnet', 'bspeed', 'zap', 'mis', 'bounce', 'orbit'];
+function saveRun(){ if (G && G.state !== 'over' && G.ms > 1000) { saved.run = Object.fromEntries(KEEP.map(k => [k, G[k]])); store(); } }
+addEventListener('pagehide', saveRun);
+
+// Bosses are drawn from a few blocks. Each has its own stats and attack; only some can lose blocks one by one.
+const BLOCK = {tri: {n: 3, c: '#D7263D', z: 1.2}, sq: {n: 4, c: '#FF4F00', z: 1}, circ: {n: 0, c: '#002FA7', z: .9}, hex: {n: 6, c: '#1E1E1E', z: 1.6}, dia: {n: 4, c: '#5B3FD1', z: 1}};
+const DOWN = Math.PI / 2;
+const BOSSES = [
+  // name, whether blocks come off one by one, how fast it turns, its attacks, toughness, speed, how it is built
+  {name: 'Hexagon', solid: true, spin: .4, atk: ['burst'], hp: 1, speed: 1, build: (add) => add('hex', 0, 0, 0, 2.6)},
+  {name: 'Trident', solid: false, spin: .5, atk: ['aim3'], hp: 1, speed: 1.1, build: (add, ring) => ring(3, 1.35, 'tri', DOWN, 1.5)},
+  {name: 'Lantern', solid: true, spin: 0, atk: ['burst', 'aim3'], hp: 1.1, speed: .9, build: (add) => { add('sq', 0, -0.6, Math.PI / 4, 1.5); add('tri', 0, 1.55, DOWN, 1.4); }},
+  {name: 'Clover', solid: false, spin: .5, atk: ['spiral'], hp: 1, speed: .8, build: (add) => { for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add('sq', x * 1.05, y * 1.05, Math.PI / 4); add('circ', 0, 0, 0, .9); }},
+  {name: 'Star', solid: true, spin: .6, atk: ['burst', 'summon'], hp: 1.2, speed: .8, build: (add, ring) => { add('hex', 0, 0, 0, 1.5); ring(6, 2.5, 'tri', 0); }},
+  // from here on: small ships, pointing down at you
+  {name: 'Arrow', solid: true, spin: 0, atk: ['aim3', 'dash'], hp: 1.1, speed: 1.4, build: (add) => { add('tri', 0, 1.3, DOWN, 1.5); add('sq', -1.5, -0.3, Math.PI / 4, 1); add('sq', 1.5, -0.3, Math.PI / 4, 1); add('circ', 0, -1.2, 0, .8); }},
+  {name: 'Twin', solid: false, spin: 0, atk: ['spiral'], hp: 1.1, speed: 1, build: (add) => { add('hex', -1.9, 0, 0, 1.2); add('hex', 1.9, 0, 0, 1.2); add('dia', 0, 0, 0, .9); }},
+  {name: 'Manta', solid: true, spin: 0, atk: ['rain', 'aim3'], hp: 1.3, speed: .9, build: (add) => { add('tri', 0, 0, DOWN, 2.4); add('tri', -2.4, -0.9, DOWN + .5, .9); add('tri', 2.4, -0.9, DOWN - .5, .9); add('circ', 0, -0.4, 0, .6); }},
+  {name: 'Carrier', solid: false, spin: 0, atk: ['summon', 'burst'], hp: 1.3, speed: .7, build: (add) => { add('sq', 0, 0, Math.PI / 4, 1.7); add('circ', -2.1, 0.5, 0, .9); add('circ', 2.1, 0.5, 0, .9); add('sq', 0, -2.1, Math.PI / 4, .8); }},
+  {name: 'Dart', solid: true, spin: 0, atk: ['dash', 'spiral'], hp: 1.4, speed: 1.3, build: (add) => { add('dia', 0, 0, 0, 1.4); add('tri', -1.6, -0.6, DOWN + .4, 1.1); add('tri', 1.6, -0.6, DOWN - .4, 1.1); add('tri', 0, -1.8, -DOWN, .9); }},
+];
+const EXTRA = ['burst', 'aim3', 'spiral', 'rain', 'summon', 'dash'];
+// boss n: the first ten as designed, then the same ten again, tougher and with one more attack each round
+function bossSpec(n){
+  const base = BOSSES[(n - 1) % BOSSES.length], round = Math.floor((n - 1) / BOSSES.length);
+  const atk = base.atk.slice();
+  for (let i = 0; i < round; i++) { const e = EXTRA[(n + i * 2) % EXTRA.length]; if (!atk.includes(e)) atk.push(e); }
+  return Object.assign({}, base, {atk, round, hp: base.hp * (1 + round * .6)});
+}
+function bossPlan(n){
+  const P = [], TAU = Math.PI * 2;
+  const add = (s, x, y, rot = 0, z = BLOCK[s].z) => P.push({s, x, y, rot, z});
+  const ring = (cnt, rad, s, ph = -Math.PI / 2, z) => { for (let i = 0; i < cnt; i++) { const a = ph + i * TAU / cnt; add(s, Math.cos(a) * rad, Math.sin(a) * rad, a, z); } };
+  bossSpec(n).build(add, ring);
+  return P;
+}
+function drawBlock(c, x, y, b, size, rot, fill){
+  c.fillStyle = fill || BLOCK[b.s].c; c.beginPath();
+  const sides = BLOCK[b.s].n;
+  if (!sides) c.arc(x, y, size * .9, 0, 7);
+  else for (let i = 0; i < sides; i++) { const a = rot + i / sides * Math.PI * 2; c.lineTo(x + Math.cos(a) * size, y + Math.sin(a) * size); }
+  c.closePath(); c.fill();
+}
+
+/* ---------------- sizing ---------------- */
+let W = 0, H = 0, DPR = 1, S = 18;
+function measure(){
+  const r = cv.getBoundingClientRect(); W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); S = Math.max(14, Math.min(24, W * 0.048));
+}
+
+/* ---------------- upgrades ---------------- */
+const UPS = [
+  {id:'rate',   name:'Rapid fire',   text:'Shoot 15% faster.',               max:5, f: g => g.rate *= 1.15},
+  {id:'twin',   name:'Twin shot',    text:'One more bullet in every volley.', max:3, f: g => g.shots++},
+  {id:'dmg',    name:'Heavy ink',    text:'Bullets deal one more damage.',    max:4, f: g => g.dmg++},
+  {id:'pierce', name:'Pierce',       text:'Bullets go through one more shape.', max:3, f: g => g.pierce++},
+  {id:'side',   name:'Side guns',    text:'Two extra shots out to the sides.', max:1, f: g => g.side = true},
+  {id:'magnet', name:'Magnet',       text:'Pick up XP from further away.',    max:3, f: g => g.magnet *= 1.4},
+  {id:'heart',  name:'Patch up',     text:'One more heart and one heart back.', max:3, f: g => { g.maxhp++; g.hp = Math.min(g.maxhp, g.hp + 1); }},
+  {id:'speed',  name:'Fast ink',     text:'Bullets fly 20% faster.',          max:3, f: g => g.bspeed *= 1.2},
+  {id:'zap',    name:'Chain lightning', text:'A spark jumps between up to four shapes.', max:1, req:'rate',   f: g => g.zap = true},
+  {id:'mis',    name:'Missiles',     text:'Two homing missiles every second and a half.', max:1, req:'twin', f: g => g.mis = true},
+  {id:'bounce', name:'Ricochet',     text:'Bullets bounce off the edges and jump to the next shape.', max:1, req:'pierce', f: g => g.bounce = true},
+  {id:'orbit',  name:'Orbit',        text:'Two ink orbs circle the ship and break what they touch.', max:1, req:'dmg', f: g => g.orbit = true},
+];
+const maxOf = id => UPS.find(u => u.id === id).max;
+const icon = id => {
+  const p = {zap:'<path d="M24 4 L12 24 H22 L18 40 L32 18 H22 Z" fill="#002FA7"/>', mis:'<rect x="17" y="8" width="10" height="24" rx="5" fill="#FF4F00"/><path d="M17 30 L12 38 H17 Z M27 30 L32 38 H27 Z" fill="#1E1E1E"/>',
+    bounce:'<path d="M8 36 L22 10 L36 36" fill="none" stroke="#5B3FD1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>', orbit:'<circle cx="22" cy="22" r="13" fill="none" stroke="#E5E2DC" stroke-width="3"/><circle cx="9" cy="22" r="5" fill="#1E1E1E"/><circle cx="35" cy="22" r="5" fill="#1E1E1E"/><path d="M22 16 l5 10 h-10z" fill="#1E1E1E"/>',rate:'<path d="M8 30 L22 8 L20 20 L36 14 L22 36 L24 24 Z" fill="#FF4F00"/>', twin:'<rect x="12" y="8" width="6" height="28" rx="3" fill="#1E1E1E"/><rect x="26" y="8" width="6" height="28" rx="3" fill="#1E1E1E"/>',
+    dmg:'<circle cx="22" cy="22" r="14" fill="#1E1E1E"/>', pierce:'<rect x="19" y="4" width="6" height="36" rx="3" fill="#1E1E1E"/><circle cx="22" cy="22" r="10" fill="none" stroke="#002FA7" stroke-width="4"/>',
+    side:'<path d="M22 6 L22 38 M22 22 L8 10 M22 22 L36 10" stroke="#1E1E1E" stroke-width="5" stroke-linecap="round"/>', magnet:'<path d="M10 8 V24 a12 12 0 0 0 24 0 V8" fill="none" stroke="#D7263D" stroke-width="7"/>',
+    heart:'<circle cx="22" cy="22" r="13" fill="#FF4F00"/><path d="M22 15 V29 M15 22 H29" stroke="#fff" stroke-width="4" stroke-linecap="round"/>', speed:'<path d="M6 30 H30 M12 22 H34 M6 14 H26" stroke="#0B6E4F" stroke-width="5" stroke-linecap="round"/>'};
+  return `<svg viewBox="0 0 44 44" aria-hidden="true">${p[id]}</svg>`;
+};
+
+/* ---------------- game ---------------- */
+let G = null;
+function newGame(){
+  G = {state:'play', t:0, ms:0, x: W / 2, y: H * 0.82, hp:3, maxhp:3, inv:0,
+       rate:5, shots:1, dmg:1, pierce:0, side:false, magnet:1, bspeed:1, cool:0,
+       zap:false, zapT:1, mis:false, misT:1, missiles:[], bounce:false, orbit:false,
+       bullets:[], foes:[], shotsE:[], gems:[], fx:[], xp:0, need:8, lvl:1, taken:{},
+       bossObj:null, wave:1, toSpawn:0, spawnT:0, kills:0, banner:{text:'Wave 1', t:0}};
+  startWave(1); hud();
+}
+function nextWave(){
+  const w = G.wave + 1, go = () => { G.state = 'play'; startWave(w); run(); };
+  if (G.wave % 15 === 0) { G.state = 'paused'; G.toSpawn = -1; saveRun(); bigBreak(go); }
+  else if (G.wave % 3 === 0) { G.state = 'paused'; G.toSpawn = -1; saveRun(); shortCard(go); }
+  else startWave(w);
+}
+function startWave(w){
+  G.wave = w; G.boss = w % 5 === 0;
+  G.toSpawn = G.boss ? 1 : 10 + w * 4; G.spawnT = 0.6;
+  G.banner = {text: G.boss ? 'Wave ' + w + ' · boss ' + w / 5 : 'Wave ' + w, t: 0};
+  hud(); saveRun();
+}
+function spawn(){
+  const w = G.wave, r = Math.random(), x = S * 2 + Math.random() * (W - S * 4);
+  if (G.boss) {
+    const n = w / 5, plan = bossPlan(n), ext = Math.max(...plan.map(b => Math.hypot(b.x, b.y) + b.z)) * S;
+    const spec = bossSpec(n);
+    const B = G.bossObj = {n, spec, solid: spec.solid, x: W / 2, y: -ext, home: H * 0.22, rot: 0, vx: S * 2.4 * spec.speed, ext, max: 0, hp: 0, k: (Math.min(W * .46, ext + S)) / (ext + S),
+      t: {}, spin: 0, dash: 0};
+    for (const a of spec.atk) B.t[a] = 1 + Math.random();
+    for (const b of plan) {
+      const hp = Math.round((8 + w * 2.2) * b.z * b.z * spec.hp);
+      B.max += hp;
+      G.foes.push({k: 'part', s: b.s, ox: b.x * S * B.k, oy: b.y * S * B.k, rot0: b.rot, z: b.z * S * B.k, r: b.z * S * B.k * .95, hp: spec.solid ? 1e9 : hp, c: BLOCK[b.s].c, x: B.x, y: B.y, boss: B, fire: 1.5 + Math.random() * 2});
+    }
+    B.hp = B.max;
+    G.banner = {text: 'Boss ' + n + ' · ' + spec.name + (spec.round ? ' ' + 'I'.repeat(spec.round + 1) : ''), t: 0};
+    return;
+  }
+  const hpB = Math.floor(w / 3);
+  if (w >= 4 && r < 0.14) G.foes.push({k:'gun', x, y: -S, r: S * .9, hp: 3 + hpB * 2, c: C.violet, stop: H * (0.16 + Math.random() * 0.18), fire: 1 + Math.random()});
+  else if (w >= 2 && r < 0.34) G.foes.push({k:'dive', x, y: -S, r: S * .8, hp: 1 + hpB, c: C.red});
+  else if (w >= 3 && r < 0.5) G.foes.push({k:'tank', x, y: -S, r: S * 1.15, hp: 4 + hpB * 3, c: C.hot});
+  else G.foes.push({k:'drift', x, y: -S, r: S * .85, hp: 1 + hpB, c: C.blue, ph: Math.random() * 6});
+}
+
+function step(dt){
+  G.t += dt; G.ms += dt * 1000;
+  steer(dt);
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.6) G.banner = null; }
+  G.inv = Math.max(0, G.inv - dt);
+  // spawning
+  if (G.toSpawn > 0 && (G.spawnT -= dt) <= 0) { spawn(); G.toSpawn--; G.spawnT = Math.max(0.18, 0.75 - G.wave * 0.04) * (0.6 + Math.random() * 0.8); }
+  if (!G.toSpawn && !G.foes.length) nextWave();
+
+  // firing: a volley spreads its bullets a little
+  if ((G.cool -= dt) <= 0) {
+    G.cool = 1 / G.rate;
+    const sp = H * 1.15 * G.bspeed, n = G.shots;
+    for (let i = 0; i < n; i++) { const o = [0, -1, 1, -2][i]; const a = -Math.PI / 2 + o * 0.035; G.bullets.push({x: G.x + o * S * .3, y: G.y - S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, p: G.pierce, hit: new Set()}); }
+    if (G.side) for (const a of [-Math.PI / 2 - 0.3, -Math.PI / 2 + 0.3]) G.bullets.push({x: G.x, y: G.y - S * .5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, p: G.pierce, hit: new Set()});
+  }
+  for (const b of G.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; if (G.bounce && (b.x < 0 || b.x > W) && (b.wall = (b.wall || 0) + 1) <= 2) { b.vx *= -1; b.x = Math.max(0, Math.min(W, b.x)); } }
+  G.bullets = G.bullets.filter(b => b.y > -20 && b.x > -20 && b.x < W + 20 && b.p >= 0);
+
+  // enemies
+  const B = G.bossObj;
+  if (B) {
+    const reach = B.ext * B.k + S;
+    if (B.dash > 0) { B.dash -= dt; B.y += (B.dash > 0.6 ? S * 16 : -S * 16) * dt; }        // a dive at you and back
+    else if (B.y < B.home) B.y += S * 2.5 * dt; else B.y += (B.home - B.y) * Math.min(1, dt * 2);
+    B.x += B.vx * dt; if (B.x < reach || B.x > W - reach) { B.vx = Math.abs(B.vx) * (B.x < reach ? 1 : -1); B.x = Math.max(reach, Math.min(W - reach, B.x)); }
+    B.rot += B.spec.spin * dt;
+    if (B.y > 0) bossAttacks(B, dt);
+  }
+  const sp = S * (3.2 + G.wave * 0.18);
+  for (const f of G.foes) {
+    f.flash = Math.max(0, (f.flash || 0) - dt);
+    const slow = (f.big || 1) ** -0.2;
+    if (f.k === 'drift') { f.y += sp * slow * dt; f.x += Math.sin(G.t * 2 + f.ph) * S * 1.4 * dt;
+      if (G.wave >= 6 && f.y > S && (f.fire = (f.fire ?? 1 + Math.random() * 3) - dt) <= 0) { f.fire = 3.5; G.shotsE.push({x: f.x, y: f.y, vx: 0, vy: S * 5}); } }
+    else if (f.k === 'tank') f.y += sp * 0.55 * slow * dt;
+    else if (f.k === 'dive') { const a = Math.atan2(G.y - f.y, G.x - f.x); f.y += Math.max(sp * .6, Math.sin(a) * sp * 1.5) * dt; f.x += Math.cos(a) * sp * 0.9 * dt;
+      if (G.wave >= 3 && f.y > S && f.y < G.y - S * 4 && (f.fire = (f.fire ?? .8 + Math.random() * 1.5) - dt) <= 0) { f.fire = 2.4; aim(f, S * 7.5); } }
+    else if (f.k === 'gun') { if (f.y < f.stop) f.y += sp * dt; else if ((f.fire -= dt) <= 0) { f.fire = 1.8; aim(f, S * 9); } }
+    else if (f.k === 'part') {
+      const B = f.boss, c = Math.cos(B.rot), sn = Math.sin(B.rot);
+      f.x = B.x + f.ox * c - f.oy * sn; f.y = B.y + f.ox * sn + f.oy * c;
+      if (!B.solid && f.s === 'tri' && B.y > 0 && (f.fire -= dt) <= 0) { f.fire = 2.6 + Math.random() * 1.5; aim(f, S * 8); }
+    }
+    // bullets
+    for (const b of G.bullets) if (b.p >= 0 && !b.hit.has(f) && (b.x - f.x) ** 2 + (b.y - f.y) ** 2 < (f.r + 4) ** 2) {
+      b.hit.add(f); b.p--; hitFoe(f, G.dmg);
+      if (G.bounce && b.p < 0 && !b.jump) { const t = nearest(f.x, f.y, b.hit, S * 12); if (t) { const a = Math.atan2(t.y - f.y, t.x - f.x), v = Math.hypot(b.vx, b.vy); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.p = 0; b.jump = true; } }
+    }
+    // touching the ship
+    if (G.inv <= 0 && (G.x - f.x) ** 2 + (G.y - f.y) ** 2 < (f.r + S * .6) ** 2) { hurt(); if (f.k !== 'part') f.hp = 0; }
+  }
+  for (let i = 0; i < G.foes.length; i++) for (let j = i + 1; j < G.foes.length; j++) {
+    const a = G.foes[i], b = G.foes[j];
+    if (a.k !== b.k || a.k === 'part' || a.k === 'dive' || a.hp <= 0 || b.hp <= 0 || a.r > S * 2.2 || b.r > S * 2.2) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d < S * 6) { const pull = S * 2.2 * dt / d; a.x += dx * pull; a.y += dy * pull; b.x -= dx * pull; b.y -= dy * pull; }   // they drift together
+    if (d < (a.r + b.r) * 0.9) {
+      a.x = (a.x + b.x) / 2; a.y = (a.y + b.y) / 2; a.r = Math.hypot(a.r, b.r); a.hp = Math.ceil((a.hp + b.hp) * 1.6); a.big = (a.big || 1) + (b.big || 1);
+      b.hp = 0; b.gone = true; G.fx.push({k: 'pop', x: a.x, y: a.y, r: a.r, c: a.c, t: 0, life: 0.3});
+    }
+  }
+  for (const f of G.foes) if (f.hp <= 0 && !f.gone) { f.gone = true; die(f); }
+  G.foes = G.foes.filter(f => f.hp > 0 && f.y < H + f.r * 2);
+  if (G.bossObj && !G.foes.some(f => f.k === 'part')) { G.bossObj = null; saved.bosses++; store(); }
+
+  for (const e of G.shotsE) { e.x += e.vx * dt; e.y += e.vy * dt; if (G.inv <= 0 && (e.x - G.x) ** 2 + (e.y - G.y) ** 2 < (S * .55) ** 2) { e.dead = true; hurt(); } }
+  G.shotsE = G.shotsE.filter(e => !e.dead && e.y < H + 10 && e.y > -10 && e.x > -10 && e.x < W + 10);
+  supers(dt);
+
+  // XP drifts to the ship once it is close enough
+  const reach = S * 5.5 * G.magnet;
+  for (const g of G.gems) {
+    const d = Math.hypot(G.x - g.x, G.y - g.y);
+    if (d < reach) { const v = S * 26 * dt; g.x += (G.x - g.x) / d * v; g.y += (G.y - g.y) / d * v; } else g.y += S * 0.7 * dt;
+    if (d < S) { g.got = true; G.xp += g.v; }
+  }
+  G.gems = G.gems.filter(g => !g.got && g.y < H + 10);
+  if (G.xp >= G.need) levelUp();
+
+  for (const f of G.fx) f.t += dt;
+  G.fx = G.fx.filter(f => f.t < f.life);
+  hud();
+}
+function bossAttacks(B, dt){
+  const shot = (x, y, a, v) => G.shotsE.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v}), r = B.spec.round;
+  for (const a of B.spec.atk) {
+    if ((B.t[a] -= dt) > 0) continue;
+    if (a === 'burst') { B.t[a] = Math.max(1.4, 2.6 - r * .3); const m = 8 + r * 2; for (let k = 0; k < m; k++) shot(B.x, B.y, k / m * Math.PI * 2 + G.t, S * 6.5); }
+    else if (a === 'aim3') { B.t[a] = 1.5; const d = Math.atan2(G.y - B.y, G.x - B.x); for (const o of [-.2, 0, .2]) shot(B.x, B.y, d + o, S * 8.5); }
+    else if (a === 'spiral') { B.t[a] = 0.11; B.spin = (B.spin || 0) + 0.45; if (Math.floor(G.t / 2) % 2) shot(B.x, B.y, B.spin, S * 6); }   // two seconds on, two off
+    else if (a === 'rain') { B.t[a] = 1.3; for (let k = 0; k < 5 + r; k++) G.shotsE.push({x: S + Math.random() * (W - S * 2), y: -S, vx: 0, vy: S * (6 + Math.random() * 3)}); }
+    else if (a === 'summon') { B.t[a] = 4.5; if (G.foes.filter(f => f.k !== 'part').length < 8) for (let k = 0; k < 3; k++) G.foes.push({k: 'drift', x: B.x + (k - 1) * S * 2, y: B.y + S * 2, r: S * .7, hp: 2 + B.n, c: C.blue, ph: k}); }
+    else if (a === 'dash') { B.t[a] = 5.5; B.dash = 1.2; }
+  }
+}
+// damage: a solid boss shares one pool across its blocks
+function hitFoe(f, d){
+  if (f.k === 'part' && f.boss.solid) { f.boss.hp -= d; for (const p of G.foes) if (p.boss === f.boss) p.flash = 0.06; if (f.boss.hp <= 0) for (const p of G.foes) if (p.boss === f.boss) p.hp = 0; }
+  else { f.hp -= d; f.flash = 0.06; }
+}
+function nearest(x, y, skip, max = Infinity){
+  let best = null, bd = max * max;
+  for (const f of G.foes) { if (f.hp <= 0 || (skip && skip.has(f))) continue; const d = (f.x - x) ** 2 + (f.y - y) ** 2; if (d < bd) { bd = d; best = f; } }
+  return best;
+}
+function supers(dt){
+  // chain lightning: strikes the closest shape, then jumps to up to three more nearby
+  if (G.zap && (G.zapT -= dt) <= 0 && G.foes.length) {
+    G.zapT = 0.9;
+    const hit = new Set(), pts = [[G.x, G.y - S]];
+    let f = nearest(G.x, G.y, null, H);
+    for (let k = 0; f && k < 4; k++) { hit.add(f); hitFoe(f, 2 + G.dmg); pts.push([f.x, f.y]); f = nearest(f.x, f.y, hit, S * 8); }
+    if (pts.length > 1) G.fx.push({k: 'zap', pts, t: 0, life: 0.25});
+  }
+  // missiles: two at a time, they steer towards the nearest shape
+  if (G.mis && (G.misT -= dt) <= 0) {
+    G.misT = 1.5;
+    for (const sd of [-1, 1]) G.missiles.push({x: G.x + sd * S * .7, y: G.y, a: -Math.PI / 2 + sd * 0.6, life: 3});
+  }
+  for (const m of G.missiles) {
+    const t = nearest(m.x, m.y);
+    if (t) { let d = Math.atan2(t.y - m.y, t.x - m.x) - m.a; d = Math.atan2(Math.sin(d), Math.cos(d)); m.a += Math.max(-5 * dt, Math.min(5 * dt, d)); }
+    m.x += Math.cos(m.a) * S * 17 * dt; m.y += Math.sin(m.a) * S * 17 * dt; m.life -= dt;
+    for (const f of G.foes) if (!m.dead && (f.x - m.x) ** 2 + (f.y - m.y) ** 2 < (f.r + 4) ** 2) { hitFoe(f, 3 + G.dmg); m.dead = true; G.fx.push({k: 'pop', x: m.x, y: m.y, r: S * .6, c: C.hot, t: 0, life: 0.3}); }
+  }
+  G.missiles = G.missiles.filter(m => !m.dead && m.life > 0);
+  // orbit: two orbs circle the ship, hurt shapes and eat enemy shots
+  if (G.orbit) for (let k = 0; k < 2; k++) {
+    const a = G.t * 3.2 + k * Math.PI, ox = G.x + Math.cos(a) * S * 2.8, oy = G.y + Math.sin(a) * S * 2.8;
+    for (const f of G.foes) if ((f.orbT = Math.max(0, (f.orbT || 0) - dt / 2)) <= 0 && (f.x - ox) ** 2 + (f.y - oy) ** 2 < (f.r + S * .5) ** 2) { hitFoe(f, 2 + G.dmg); f.orbT = 0.35; }
+    for (const e of G.shotsE) if ((e.x - ox) ** 2 + (e.y - oy) ** 2 < (S * .7) ** 2) e.dead = true;
+  }
+  for (const f of G.foes) if (f.hp <= 0 && !f.gone) { f.gone = true; die(f); }
+}
+function aim(f, v){ const a = Math.atan2(G.y - f.y, G.x - f.x); G.shotsE.push({x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v}); }
+function die(f){
+  G.kills++; saved.kills++;
+  G.fx.push({k:'pop', x: f.x, y: f.y, r: f.r, c: f.c, t: 0, life: 0.35});
+  const n = (f.k === 'part' ? (f.boss.solid ? Math.ceil(14 / G.foes.filter(p => p.boss === f.boss).length) : 3) : f.k === 'tank' || f.k === 'gun' ? 2 : 1) * (f.big || 1);
+  for (let i = 0; i < n; i++) G.gems.push({x: f.x + (Math.random() - .5) * f.r, y: f.y + (Math.random() - .5) * f.r, v: f.k === 'part' ? 2 : 1});
+}
+function hurt(){
+  G.hp--; G.inv = 1.1; G.fx.push({k:'hit', t: 0, life: 0.3}); hud();
+  if (G.hp <= 0) { G.state = 'over'; setTimeout(overSheet, 500); }
+}
+function levelUp(){
+  G.xp -= G.need; G.lvl++; G.need = Math.round(8 + G.lvl * 5 + G.lvl * G.lvl * 0.6);
+  const pool = UPS.filter(u => (G.taken[u.id] || 0) < u.max && (!u.req || (G.taken[u.req] || 0) >= maxOf(u.req)));
+  const pick = []; while (pick.length < 3 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  if (!pick.length) { G.hp = Math.min(G.maxhp, G.hp + 1); G.banner = {text: 'All upgrades maxed', t: 0}; return; }   // nothing left to offer: keep flying
+  G.state = 'choose';
+  sheet(`<span class="eyebrow">Level ${G.lvl}</span><h2>Pick an upgrade.</h2>
+    <div class="cards">${pick.map(u => `<button class="card${u.req ? ' sup' : ''}" type="button" data-u="${u.id}">${icon(u.id)}<div><b>${u.req ? '<i>Super</i>' : ''}${u.name}${G.taken[u.id] ? `<em>${G.taken[u.id] + 1}/${u.max}</em>` : ''}</b><span>${u.text}</span></div></button>`).join('')}</div>`, {});
+  $('#sheet').querySelectorAll('.card').forEach(b => b.onclick = () => {
+    const u = UPS.find(x => x.id === b.dataset.u); u.f(G); G.taken[u.id] = (G.taken[u.id] || 0) + 1;
+    closeSheet(); G.state = 'play'; run();
+  });
+}
+
+/* ---------------- drawing ---------------- */
+function poly(x, y, r, n, rot){ cx.beginPath(); for (let i = 0; i < n; i++) { const a = rot + i / n * Math.PI * 2; cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } cx.closePath(); }
+function draw(){
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.fillStyle = C.paper; cx.fillRect(0, 0, W, H);
+  // a dot grid that scrolls, so the paper seems to move under the ship
+  cx.fillStyle = 'rgba(30,30,30,.09)';
+  const gs = S * 1.8, off = (G.t * S * 2) % gs;
+  for (let y = -gs + off; y < H; y += gs) for (let x = gs / 2; x < W; x += gs) cx.fillRect(x, y, 1.6, 1.6);
+
+  for (const g of G.gems) { cx.fillStyle = C.ink; poly(g.x, g.y, S * .28, 4, G.t * 3); cx.fill(); }
+  for (const f of G.foes) {
+    cx.fillStyle = f.flash ? '#fff' : f.c;
+    if (f.k === 'drift') { cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
+    else if (f.k === 'tank') { cx.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+    else if (f.k === 'dive') poly(f.x, f.y, f.r * 1.2, 3, Math.PI / 2), cx.fill();
+    else if (f.k === 'gun') poly(f.x, f.y, f.r * 1.15, 4, G.t), cx.fill();
+    else if (f.k === 'part') { drawBlock(cx, f.x, f.y, f, f.z, f.rot0 + f.boss.rot, f.flash ? '#fff' : f.c); cx.fillStyle = 'rgba(255,255,255,.8)'; cx.beginPath(); cx.arc(f.x, f.y, f.z * .18, 0, 7); cx.fill(); }
+    if (f.k === 'tank' || f.k === 'gun') { cx.fillStyle = 'rgba(255,255,255,.85)'; cx.beginPath(); cx.arc(f.x, f.y, f.r * .25, 0, 7); cx.fill(); }
+  }
+  if (G.bossObj) { const B = G.bossObj; const left = B.solid ? Math.max(0, B.hp) : G.foes.reduce((a, f) => a + (f.k === 'part' ? Math.max(0, f.hp) : 0), 0), bw = W * .6;
+    cx.fillStyle = C.deep; cx.fillRect((W - bw) / 2, 64, bw, 5); cx.fillStyle = C.hot; cx.fillRect((W - bw) / 2, 64, bw * left / B.max, 5); }
+  cx.fillStyle = C.ink;
+  for (const b of G.bullets) { cx.beginPath(); cx.roundRect(b.x - 2.5, b.y - 7, 5, 14, 2.5); cx.fill(); }
+  cx.fillStyle = C.hot;
+  for (const e of G.shotsE) { cx.beginPath(); cx.arc(e.x, e.y, S * .22, 0, 7); cx.fill(); }
+  for (const m of G.missiles) { cx.save(); cx.translate(m.x, m.y); cx.rotate(m.a); cx.fillStyle = C.hot; cx.beginPath(); cx.roundRect(-S * .45, -S * .16, S * .9, S * .32, S * .16); cx.fill(); cx.restore(); }
+  if (G.orbit) for (let k = 0; k < 2; k++) { const a = G.t * 3.2 + k * Math.PI; cx.fillStyle = C.ink; cx.beginPath(); cx.arc(G.x + Math.cos(a) * S * 2.8, G.y + Math.sin(a) * S * 2.8, S * .45, 0, 7); cx.fill(); }
+  for (const f of G.fx) if (f.k === 'zap') { cx.strokeStyle = C.blue; cx.globalAlpha = 1 - f.t / f.life; cx.lineWidth = 2.5; cx.beginPath();
+    f.pts.forEach(([x, y], i) => { if (!i) return cx.moveTo(x, y); const [px, py] = f.pts[i - 1]; for (let j = 1; j <= 4; j++) cx.lineTo(px + (x - px) * j / 4 + (j < 4 ? (Math.random() - .5) * S * .8 : 0), py + (y - py) * j / 4 + (j < 4 ? (Math.random() - .5) * S * .8 : 0)); });
+    cx.stroke(); cx.globalAlpha = 1; }
+  for (const f of G.fx) if (f.k === 'pop') { const k = f.t / f.life; cx.strokeStyle = f.c; cx.globalAlpha = 1 - k; cx.lineWidth = 3; cx.beginPath(); cx.arc(f.x, f.y, f.r * (1 + k * 1.5), 0, 7); cx.stroke(); cx.globalAlpha = 1; }
+
+  // the ship: an ink arrow; it blinks while it cannot be hurt
+  if (!(G.inv > 0 && Math.floor(G.t * 14) % 2)) {
+    // it grows with every upgrade (twice the size once everything is taken) and gains offset ink layers, like a riso print
+    const ups = Object.values(G.taken).reduce((a, b) => a + b, 0), all = UPS.reduce((a, u) => a + u.max, 0), Z = S * (1 + Math.min(1, ups / all));
+    const hull = (x, y, col) => { cx.fillStyle = col; cx.beginPath(); cx.moveTo(x, y - Z * 1.1); cx.lineTo(x + Z * .8, y + Z * .7); cx.lineTo(x, y + Z * .35); cx.lineTo(x - Z * .8, y + Z * .7); cx.closePath(); cx.fill(); };
+    cx.globalAlpha = .75;
+    if (ups >= 5) hull(G.x + Z * .16, G.y + Z * .1, C.hot);
+    if (ups >= 10) hull(G.x - Z * .16, G.y + Z * .14, C.blue);
+    if (ups >= 15) hull(G.x, G.y + Z * .3, C.green);
+    cx.globalAlpha = 1;
+    hull(G.x, G.y, C.ink);
+    cx.fillStyle = C.hot; cx.beginPath(); cx.arc(G.x, G.y + Z * .1, Z * .18, 0, 7); cx.fill();
+    if (ups >= 20) { cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(1.5, Z * .07); cx.beginPath(); cx.moveTo(G.x, G.y - Z * .75); cx.lineTo(G.x, G.y - Z * .25); cx.stroke(); }
+  }
+  const hit = G.fx.find(f => f.k === 'hit'); if (hit) { cx.fillStyle = `rgba(255,79,0,${0.18 * (1 - hit.t / hit.life)})`; cx.fillRect(0, 0, W, H); }
+  if (HOLD && !held && G.state === 'play') {
+    cx.fillStyle = 'rgba(242,240,236,.55)'; cx.fillRect(0, 0, W, H);
+    cx.fillStyle = C.ink; cx.font = `600 ${Math.round(S * 1.05)}px 'Bricolage Grotesque', system-ui, sans-serif`; cx.textAlign = 'center';
+    cx.fillText('Hold to fly', W / 2, H * .62); cx.fillStyle = C.muted; cx.font = `500 ${Math.round(S * .7)}px 'Bricolage Grotesque', system-ui, sans-serif`; cx.fillText('Lift your finger and everything waits.', W / 2, H * .62 + S * 1.3);
+  }
+  if (G.banner) { const k = G.banner.t; cx.globalAlpha = Math.min(1, k * 4, (1.6 - k) * 3); cx.fillStyle = C.ink; cx.font = `700 ${Math.round(S * 1.7)}px 'Bricolage Grotesque', system-ui, sans-serif`; cx.textAlign = 'center'; cx.fillText(G.banner.text, W / 2, H * .42); cx.globalAlpha = 1; }
+}
+let hudKey = '';
+function hud(){
+  const key = [G.wave, G.lvl, Math.round(100 * G.xp / G.need), G.hp, G.maxhp].join();
+  if (key === hudKey) return; hudKey = key;
+  $('#wave').textContent = 'Wave ' + G.wave;
+  $('#lv').textContent = 'Level ' + G.lvl;
+  $('#xpb').style.width = Math.min(100, 100 * G.xp / G.need) + '%';
+  $('#hp').innerHTML = Array.from({length: G.maxhp}, (_, i) => `<i class="${i < G.hp ? '' : 'off'}"></i>`).join('');
+}
+
+
+/* ---------------- breaks: every ten minutes or so, a pause with a nudge and a fact ---------------- */
+const FACTS = [["space", "On Mars, sunsets are blue."], ["physics", "Sound travels about four times faster in water than in air."], ["dinosaur", "Stegosaurus had a brain roughly the size of a walnut."], ["animal", "A group of flamingos is called a flamboyance."], ["life hack", "Phone nearly dead? Airplane mode lets it charge noticeably faster."], ["random", "The dot over a lowercase i is called a tittle."], ["fun", "You're about a centimetre taller in the morning than at night."], ["space", "About 1.3 million Earths would fit inside the Sun."], ["physics", "Moonlight takes about 1.3 seconds to reach your eyes."], ["dinosaur", "The real Velociraptor was about the size of a turkey."], ["animal", "Cows have best friends and get stressed when they're separated."], ["life hack", "A squeeze of lemon on a cut avocado slows it turning brown."], ["random", "Botanically, bananas are berries and strawberries aren't."], ["fun", "Your heart beats around 100,000 times a day."], ["space", "A day on Venus (243 Earth days) is longer than its year (225)."], ["physics", "A rainbow is a full circle. The ground hides the bottom half."], ["dinosaur", "The first dinosaur ever named was Megalosaurus, in 1824."], ["animal", "Wombats produce cube-shaped poop."], ["life hack", "Lay a wooden spoon across a pot to keep it from boiling over."], ["random", "The smell after rain has a name: petrichor."], ["fun", "Fingernails grow a little faster on your dominant hand."], ["space", "The Moon drifts about 3.8 cm further from Earth every year."], ["physics", "Bananas are very slightly radioactive, thanks to their potassium."], ["dinosaur", "Dinosaurs lived on every continent, Antarctica included."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["life hack", "Want an avocado ripe faster? Put it in a paper bag with a banana."], ["random", "Oxford University is older than the Aztec Empire."], ["fun", "Humans are the only animals known to blush."], ["space", "A teaspoon of neutron star would weigh around a billion tonnes."], ["physics", "Ice floats because water expands when it freezes."], ["dinosaur", "The crater that asteroid left, Chicxulub, is about 180 km wide."], ["animal", "Crows remember human faces and can hold a grudge for years."], ["life hack", "A slice of bread in the container keeps brown sugar soft."], ["random", "The # symbol is properly called an octothorpe."], ["fun", "Your eyes can tell apart around a million colours."], ["space", "Space is silent. There is no air to carry sound."], ["physics", "Light takes about 100,000 years to cross the Milky Way."], ["dinosaur", "Spinosaurus had a paddle-shaped tail for swimming."], ["animal", "Honeybees tell each other where flowers are by dancing."], ["life hack", "Chill a bottle fast in a bucket of ice, water and a handful of salt."], ["random", "There's a village in Norway called Hell. It freezes over every winter."], ["fun", "Your brain uses about a fifth of your body's energy."], ["space", "Uranus spins on its side, tilted about 98 degrees."], ["physics", "Time passes a tiny bit faster on a mountain top than at sea level."], ["dinosaur", "Argentinosaurus may have weighed as much as ten elephants."], ["animal", "Elephants can't jump."], ["life hack", "Frozen grapes cool a drink without watering it down."], ["random", "The man who designed the Pringles can was buried in one."]];
+const BREAK_LINES = [
+  'About ten minutes in. A good moment to look up, stretch and drink some water.',
+  'Short break. Roll your shoulders back and look at something far away for a bit.',
+  'You have been at it a while. Stand up for a minute; the game will wait.',
+  'Is there a message you meant to send someone today? Now is a good time.',
+  'Open a window, take three slow breaths, then decide whether to go on.',
+  'This is a fine place to stop, too. Nothing is lost if you do.',
+];
+function breather(eyebrow, goLabel, onGo){
+  const n = saved.breaks = (saved.breaks || 0) + 1, [cat, fact] = FACTS[(n * 7) % FACTS.length]; store();
+  sheet(`<span class="eyebrow">${eyebrow}</span><h2>${BREAK_LINES[(n - 1) % BREAK_LINES.length]}</h2>
+    <p class="sub">A ${cat} fact while you are here:</p><p>${fact}</p>
+    <button class="btn hot" id="kGo" type="button">${goLabel}</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kGo: () => { closeSheet(); onGo(); }, kBye: bye});
+}
+
+/* ---------------- between waves: Spider's nudges and facts, picked at random ---------------- */
+const SPIDER_JABS = ["That game was long enough to call your mum. Just saying.", "That game was long enough to water every plant you own.", "That game took about as long as doing the dishes.", "That game was long enough to drink a big glass of water. Did you?", "That book you bought: a game's worth of time is about ten pages of it.", "There's a dinner in your fridge you could have started by now.", "You wanted an early night. That game came out of it.", "The game will still be here tomorrow. Today's sunset won't.", "You spent that game bent over your phone. How's your back?", "You sat through a whole game. Standing up takes one second.", "Clearing your desk takes about as long as a game, and it stays clear.", "That was a podcast episode's worth of time. Was the game better?", "Well played. Would you rather have played something with people?", "That game was long enough to tidy one drawer for good.", "You've earned a break. Another round isn't one.", "You barely blinked that whole game. Close your eyes for ten seconds.", "One finger did all the work that game. Give the rest of you a turn.", "Did you drink anything during that game? Now's good.", "The sky changed while you played. Go and have a look before it's dark.", "A short nap would have recharged you more than that game did.", "That was long enough to write down three things that went well today.", "You could have printed one of your photos and hung it up in that time.", "This game never ends. Your free time does.", "That saved recipe takes about two games' worth of time. Tonight?", "You clearly like puzzles. A real jigsaw doesn't need charging.", "That game was long enough to walk to the library and back.", "What did you want to look up today? You had the time just now.", "Stop while it's still fun. That was a good one to stop on.", "You won. Tell someone. It's a good excuse to talk to them.", "Waiting for something? Carry on. Otherwise, that was your break.", "That game was long enough to walk to the nearest tree and back. Twice.", "Who haven't you spoken to this year? A message takes less than a game.", "You solved this. Is there something of your own that needs solving?", "Water, a stretch and an open window take less time than one game.", "Your shoes have been waiting by the door the whole game.", "One game is a break. Two is a pattern. Three is an evening.", "Was anyone around you while you played? Say hi.", "Closing this app is the first step of a good evening.", "You played well. Now take it outside.", "That game was the length of a few good songs. Was it better than them?", "The habit you want to build fits into the time you just spent here.", "This game tells you to stop. That's not a bug.", "You could have made toast, at least. Toast counts as making something.", "Every game here ends the same way. Your evening doesn't have to.", "You've got the hang of this. Time to get the hang of something new.", "Your phone charged a bit while you played. Did you?", "The game was free. The time wasn't.", "Close the app while the win still feels good."];
+const SPIDER_FACTS = [["space", "On Mars, sunsets are blue."], ["space", "About 1.3 million Earths would fit inside the Sun."], ["space", "A day on Venus (243 Earth days) is longer than its year (225)."], ["space", "The Moon drifts about 3.8 cm further from Earth every year."], ["space", "A teaspoon of neutron star would weigh around a billion tonnes."], ["space", "Space is silent. There is no air to carry sound."], ["space", "Uranus spins on its side, tilted about 98 degrees."], ["space", "Jupiter's Great Red Spot is a storm wider than Earth."], ["space", "A year on Mercury lasts just 88 Earth days."], ["space", "The Sun holds about 99.8% of all the mass in the solar system."], ["space", "Venus spins backwards, so there the Sun rises in the west."], ["space", "Astronauts say space smells like seared steak and hot metal."], ["space", "The Moon has moonquakes."], ["space", "Mars has two tiny moons, Phobos and Deimos: Fear and Dread."], ["space", "On the Moon you'd weigh about a sixth of what you weigh on Earth."], ["space", "Earth isn't perfectly round. It bulges at the equator."], ["space", "Days on Earth get longer by about 1.7 milliseconds every century."], ["space", "Every atom of iron in your blood was made inside a star."], ["space", "Halley's Comet comes back about every 76 years. Next visit: 2061."], ["space", "On Venus it's hot enough to melt lead: about 465 °C."], ["space", "Jupiter has more than 90 known moons."], ["space", "The Moon has no dark side. It has a far side we never see from Earth."], ["space", "Most shooting stars are specks of dust smaller than a grain of sand."], ["space", "The Moon is roughly as wide as Australia."], ["space", "A day on Jupiter lasts less than 10 hours."], ["space", "Sunlight takes about 4 hours to reach Neptune."], ["space", "The International Space Station is about the size of a football pitch."], ["physics", "Sound travels about four times faster in water than in air."], ["physics", "Moonlight takes about 1.3 seconds to reach your eyes."], ["physics", "A rainbow is a full circle. The ground hides the bottom half."], ["physics", "Bananas are very slightly radioactive, thanks to their potassium."], ["physics", "Ice floats because water expands when it freezes."], ["physics", "Light takes about 100,000 years to cross the Milky Way."], ["physics", "Time passes a tiny bit faster on a mountain top than at sea level."], ["physics", "The Eiffel Tower grows up to 15 cm taller on hot summer days."], ["physics", "The sky is blue because air scatters blue light more than red."], ["physics", "On top of Everest, water boils at only about 70 °C."], ["physics", "The coldest anything can be is −273.15 °C, absolute zero."], ["physics", "Diamonds and pencil lead are both pure carbon, arranged differently."], ["physics", "Glass is made mostly from sand."], ["physics", "Snowflakes are six-sided because of the way water molecules link up."], ["physics", "At its triple point, water can boil and freeze at the same time."], ["physics", "In water, light slows down to about 225,000 km per second."], ["physics", "A spinning ball curves through the air because of the Magnus effect."], ["physics", "Mirrors don't swap left and right. They swap front and back."], ["physics", "A spinning skater speeds up by pulling their arms in."], ["physics", "Sound travels through air at about 343 metres per second."], ["dinosaur", "Stegosaurus had a brain roughly the size of a walnut."], ["dinosaur", "The real Velociraptor was about the size of a turkey."], ["dinosaur", "The first dinosaur ever named was Megalosaurus, in 1824."], ["dinosaur", "Dinosaurs lived on every continent, Antarctica included."], ["dinosaur", "The crater that asteroid left, Chicxulub, is about 180 km wide."], ["dinosaur", "Spinosaurus had a paddle-shaped tail for swimming."], ["dinosaur", "Argentinosaurus may have weighed as much as ten elephants."], ["dinosaur", "Brachiosaurus could hold its head about four storeys up."], ["dinosaur", "Some dinosaurs were no bigger than a chicken."], ["dinosaur", "Microraptor's feathers had a glossy, crow-like black sheen."], ["dinosaur", "Sinosauropteryx had a ginger-and-white striped tail."], ["dinosaur", "Plesiosaurs and the other big sea reptiles weren't dinosaurs either."], ["dinosaur", "The largest dinosaur eggs were about the size of a football."], ["dinosaur", "Ankylosaurus swung a bony tail club strong enough to break bones."], ["dinosaur", "Pachycephalosaurus had a domed skull up to 25 cm thick."], ["dinosaur", "T. rex teeth, roots included, could be about the size of a banana."], ["dinosaur", "Dinosaurs replaced lost teeth throughout their lives."], ["dinosaur", "Mamenchisaurus had a neck about 15 metres long, around half its body."], ["dinosaur", "Sue, the most famous T. rex, is about 90% complete."], ["dinosaur", "Fossilised dinosaur poop has a name: coprolite."], ["dinosaur", "The word \"dinosaur\" was coined by Richard Owen in 1842."], ["dinosaur", "Many dinosaurs had hollow, air-filled bones, like birds."], ["dinosaur", "Some fossils preserve dinosaur skin, scales and all."], ["animal", "A group of flamingos is called a flamboyance."], ["animal", "Cows have best friends and get stressed when they're separated."], ["animal", "Wombats produce cube-shaped poop."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["animal", "Crows remember human faces and can hold a grudge for years."], ["animal", "Honeybees tell each other where flowers are by dancing."], ["animal", "Elephants can't jump."], ["animal", "A shrimp's heart is in its head."], ["animal", "Sloths can hold their breath for up to 40 minutes."], ["animal", "Hummingbirds can fly backwards."], ["animal", "Koalas sleep up to 20 hours a day."], ["animal", "A group of owls is called a parliament."], ["animal", "Tardigrades have survived ten days in open space."], ["animal", "Butterflies taste with their feet."], ["animal", "Gentoo penguins court each other with pebbles."], ["animal", "Rats laugh when they're tickled, at a pitch too high for us to hear."], ["animal", "Dolphins have names: each one uses its own signature whistle."], ["animal", "A blue whale's heart is about the size of a bumper car."], ["animal", "A blue whale's tongue can weigh as much as an elephant."], ["animal", "Giraffes have seven bones in their neck. So do you."], ["animal", "Cats can't taste sweetness."], ["animal", "Every dog's nose print is unique, like a fingerprint."], ["animal", "Some turtles can breathe through their bums."], ["animal", "In seahorses, the male gets pregnant and gives birth."], ["animal", "A mantis shrimp punches about as fast as a bullet leaves a gun."], ["animal", "Sharks are older than trees."], ["animal", "Crocodiles can't stick out their tongues."], ["animal", "Goats have rectangular pupils."], ["animal", "Ravens can plan ahead, saving a tool now to use it later."], ["animal", "Bats are the only mammals that can truly fly."], ["animal", "A woodpecker's tongue wraps around the back of its skull."], ["animal", "Cheetahs can't roar. They purr and chirp."], ["animal", "Horses can't vomit."], ["animal", "An ostrich's eye is bigger than its brain."], ["animal", "Hippos can't swim. They walk or bounce along the riverbed."], ["animal", "Pigeons can find their way home from hundreds of kilometres away."], ["animal", "A snail has thousands of tiny teeth on its tongue."], ["animal", "Male platypuses have venomous spurs on their back legs."], ["animal", "Platypuses glow blue-green under ultraviolet light."], ["life hack", "Phone nearly dead? Airplane mode lets it charge noticeably faster."], ["life hack", "A squeeze of lemon on a cut avocado slows it turning brown."], ["life hack", "Lay a wooden spoon across a pot to keep it from boiling over."], ["life hack", "Want an avocado ripe faster? Put it in a paper bag with a banana."], ["life hack", "A slice of bread in the container keeps brown sugar soft."], ["life hack", "Chill a bottle fast in a bucket of ice, water and a handful of salt."], ["life hack", "Frozen grapes cool a drink without watering it down."], ["life hack", "Take a photo of where you parked."], ["life hack", "Write down tomorrow's three main tasks before you finish today."], ["life hack", "Not sure if a plant needs water? Lift the pot. Light means dry."], ["life hack", "Wrap celery in foil and it stays crisp in the fridge for weeks."], ["life hack", "Save a splash of the starchy pasta water. It makes sauces silky."], ["life hack", "Soak a splinter in warm water first and it comes out more easily."], ["life hack", "Fold a fitted sheet by tucking the corners into each other first."], ["life hack", "Sleep comes easier in a cool room, around 18 °C."], ["life hack", "To calm down: breathe in for 4, hold for 7, breathe out for 8."], ["life hack", "A coffee filter cleans screens and glasses without leaving lint."], ["life hack", "A hairdryer softens the glue on old stickers so they peel right off."], ["life hack", "Squeaky door? Rub a pencil tip on the hinge."], ["life hack", "Put your keys and bag by the door the night before."], ["random", "The dot over a lowercase i is called a tittle."], ["random", "Botanically, bananas are berries and strawberries aren't."], ["random", "The smell after rain has a name: petrichor."], ["random", "Oxford University is older than the Aztec Empire."], ["random", "The # symbol is properly called an octothorpe."], ["random", "There's a village in Norway called Hell. It freezes over every winter."], ["random", "The man who designed the Pringles can was buried in one."], ["random", "Scotland's national animal is the unicorn."], ["random", "Bubble wrap was first meant to be textured wallpaper."], ["random", "The plastic tip on a shoelace is called an aglet."], ["random", "Nintendo was founded in 1889 and started out making playing cards."], ["random", "Spider Solitaire first came to Windows in 1998, in the Plus! 98 pack."], ["random", "Ketchup was sold as a medicine in the 1830s."], ["random", "Peanuts aren't nuts. They're legumes, like peas."], ["random", "The Eiffel Tower was meant to stand for only 20 years."], ["random", "About 60% of human genes have a recognisable counterpart in bananas."], ["random", "Lego makes more tyres than any car tyre company. Tiny ones."], ["random", "A group of crows is called a murder."], ["random", "Humans glow very faintly, too weakly for our eyes to see."], ["random", "You can't hum while holding your nose shut. Go on, try."], ["random", "Most people can't lick their own elbow. You just tried, didn't you?"], ["random", "Tomatoes were once feared as poisonous in parts of Europe."], ["random", "The Great Wall of China can't be seen from space with the naked eye."], ["random", "Q is the only letter that doesn't appear in any US state name."], ["random", "Mount Everest grows about 4 mm taller every year."], ["random", "One of the oldest known recipes is for beer, from ancient Mesopotamia."], ["random", "The & sign was once taught as the 27th letter of the English alphabet."], ["random", "The longest known case of hiccups lasted 68 years."], ["fun", "You're about a centimetre taller in the morning than at night."], ["fun", "Your heart beats around 100,000 times a day."], ["fun", "Fingernails grow a little faster on your dominant hand."], ["fun", "Humans are the only animals known to blush."], ["fun", "Your eyes can tell apart around a million colours."], ["fun", "Your brain uses about a fifth of your body's energy."], ["fun", "You can't tickle yourself, because your brain sees it coming."], ["fun", "Babies are born with about 300 bones. Adults have 206."], ["fun", "Smells bring back memories more strongly than any other sense."], ["fun", "The word \"nerd\" first appeared in a Dr. Seuss book in 1950."], ["fun", "\"Goodbye\" started out as \"God be with ye\"."], ["fun", "In Czech, the @ sign is called zavináč, a rolled pickled herring."], ["fun", "The first text message, sent in 1992, said \"Merry Christmas\"."], ["fun", "Email is older than the World Wide Web."], ["fun", "Beethoven kept composing after he'd gone almost completely deaf."], ["fun", "A violin is made of around 70 separate pieces of wood."], ["fun", "For most of its history, chocolate was a drink, not a bar."], ["fun", "A pineapple takes about two years to grow."], ["fun", "Cashews grow out of the bottom of a fruit called a cashew apple."], ["fun", "A strawberry carries around 200 seeds on the outside."], ["fun", "Potatoes were the first vegetable grown in space, in 1995."], ["fun", "Popcorn pops because the water inside each kernel turns to steam."], ["fun", "Napoleon wasn't short. He was about average height for his time."], ["fun", "Vikings didn't wear horned helmets."], ["fun", "Paper money was first used in China over a thousand years ago."], ["fun", "Olympic gold medals are mostly silver, with a gold coating."], ["fun", "People solve tricky puzzles better after a night's sleep."], ["fun", "Venice stands on millions of wooden piles driven into the mud."], ["fun", "The Hawaiian alphabet has just 13 letters."], ["fun", "\"Go.\" is a complete English sentence."], ["fun", "The sugar cube was invented in 1843 in Dačice, in Czechia."], ["fun", "Prague's astronomical clock has been ticking since 1410."]];
+const any = a => a[Math.floor(Math.random() * a.length)];
+function shortCard(go){
+  const [cat, fact] = any(SPIDER_FACTS);
+  sheet(`<span class="eyebrow">Wave ${G.wave} cleared · ${clock(G.ms)}</span><h2>${any(SPIDER_JABS)}</h2>
+    <p class="sub">A ${cat} fact:</p><p>${fact}</p>
+    <button class="btn hot" id="kGo" type="button">Next wave</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kGo: () => { closeSheet(); go(); }, kBye: bye});
+}
+const TASKS = [
+  ['Look far away.', 'Find something at least six metres away and keep your eyes on it until the count runs out.'],
+  ['Stand up and stretch.', 'Arms up as high as they go, then let them fall. Repeat until the count runs out.'],
+  ['Roll your shoulders.', 'Slow circles backwards, then forwards. Let your neck follow.'],
+  ['Breathe slowly.', 'In for four, out for six. The count will tell you when you are done.'],
+];
+let bigT = 0;
+function bigBreak(go){
+  const [title, how] = TASKS[Math.floor(G.wave / 15 - 1) % TASKS.length], [cat, fact] = any(SPIDER_FACTS);
+  let left = 20;
+  sheet(`<span class="eyebrow">Wave ${G.wave} · ${clock(G.ms)} in this run</span><h2>${title}</h2><p>${how}</p>
+    <div class="count" id="count" aria-live="polite">20</div>
+    <p class="sub">A ${cat} fact while you wait:</p><p>${fact}</p>
+    <button class="btn hot" id="kGo" type="button" disabled>Keep flying in 20</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kGo: () => { if (left > 0) return; clearInterval(bigT); closeSheet(); go(); }, kBye: () => { clearInterval(bigT); bye(); }});
+  clearInterval(bigT);
+  bigT = setInterval(() => {
+    left--; const c = $('#count'), b = $('#kGo'); if (!c) return clearInterval(bigT);
+    c.textContent = Math.max(0, left); b.textContent = left > 0 ? `Keep flying in ${left}` : 'Keep flying';
+    if (left <= 0) { clearInterval(bigT); b.disabled = false; c.textContent = 'Done'; }
+  }, 1000);
+}
+
+/* ---------------- loop ---------------- */
+const HOLD = matchMedia('(pointer: coarse)').matches;   // phones: lift your finger and everything waits
+let held = false;
+let raf = 0, prev = 0;
+function frame(now){
+  const dt = Math.min(1 / 30, (now - prev) / 1000 || 0); prev = now;
+  if (G.state === 'play' && (!HOLD || held)) step(dt);
+  draw();
+  raf = G.state === 'play' ? requestAnimationFrame(frame) : 0;
+}
+function run(){ if (!raf) { prev = performance.now(); raf = requestAnimationFrame(frame); } }
+
+/* ---------------- input: drag anywhere, the ship follows the finger's movement ---------------- */
+let drag = null;
+cv.addEventListener('pointerdown', e => { if (!G || G.state !== 'play' || e.pointerType === 'mouse') return; held = true; try { cv.setPointerCapture(e.pointerId); } catch {} drag = {x: e.clientX, y: e.clientY, sx: G.x, sy: G.y}; });
+const keys = new Set();
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k)) { keys.add(k); e.preventDefault(); }
+  else if ((k === 'p' || k === 'escape') && G && G.state === 'play') pauseSheet();
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+function steer(dt){
+  const dx = (keys.has('arrowright') || keys.has('d')) - (keys.has('arrowleft') || keys.has('a')), dy = (keys.has('arrowdown') || keys.has('s')) - (keys.has('arrowup') || keys.has('w'));
+  if (dx || dy) { const v = S * 16 * dt / Math.hypot(dx, dy); G.x += dx * v; G.y += dy * v; G.aim = null; }
+  else if (G.aim) { G.x += (G.aim[0] - G.x) * Math.min(1, dt * 18); G.y += (G.aim[1] - G.y) * Math.min(1, dt * 18); }   // ease towards the mouse
+  G.x = Math.max(S, Math.min(W - S, G.x)); G.y = Math.max(H * 0.3, Math.min(H - S * 1.5, G.y));
+}
+cv.addEventListener('pointermove', e => {
+  if (G && G.state === 'play' && e.pointerType === 'mouse' && !drag) { const r = cv.getBoundingClientRect(); G.aim = [e.clientX - r.left, e.clientY - r.top]; return; }
+  if (!drag || !G || G.state !== 'play') return;
+  G.x = Math.max(S, Math.min(W - S, drag.sx + (e.clientX - drag.x) * 1.25));
+  G.y = Math.max(H * 0.3, Math.min(H - S * 1.5, drag.sy + (e.clientY - drag.y) * 1.25));
+});
+const end = () => { drag = null; held = false; };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+/* ---------------- sheets ---------------- */
+function sheet(html, actions){ const s = $('#sheet'); s.innerHTML = html; for (const [id, fn] of Object.entries(actions)) s.querySelector('#' + id).onclick = fn; $('#scrim').hidden = false; }
+const closeSheet = () => { $('#scrim').hidden = true; };
+const fmt = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s} seconds` : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`; };
+const stats = () => saved.runs || saved.kills ? `<p class="sub">Best wave ${saved.best} · ${saved.kills.toLocaleString('en')} shapes inked · ${saved.bosses} boss${saved.bosses === 1 ? '' : 'es'} · ${saved.runs} run${saved.runs === 1 ? '' : 's'} · ${fmt(saved.time)} in total</p>` : '';
+function resume(){ const r = saved.run; closeSheet(); newGame(); Object.assign(G, r); G.hp = Math.max(1, G.hp); startWave(r.wave); run(); }
+function startSheet(){
+  const r = saved.run;
+  sheet(`<span class="eyebrow">Ink Raid</span><h2>Shapes are falling. Ink them.</h2>
+    <p>${matchMedia('(pointer: fine)').matches ? 'Move the mouse or use the arrow keys to fly' : 'Drag anywhere to fly'}; your ship fires on its own. Pick up the little diamonds to level up and choose an upgrade.</p>
+    ${stats()}
+    ${r ? `<button class="btn hot" id="kRes" type="button">Continue · wave ${r.wave}, level ${r.lvl}</button><button class="btn" id="kGo" type="button">New run</button>`
+        : '<button class="btn hot" id="kGo" type="button">Play</button>'}`,
+    Object.assign({kGo: () => { saved.run = null; store(); closeSheet(); newGame(); run(); }}, r ? {kRes: resume} : {}));
+}
+function overSheet(){
+  saved.runs++; saved.time += G.ms; saved.run = null; const best = G.wave > saved.best; if (best) saved.best = G.wave;
+  const line = NUDGES[saved.nudge++ % NUDGES.length].replace('{t}', fmt(G.ms)).replace('{w}', G.wave).replace('{k}', G.kills); store();
+  sheet(`<span class="eyebrow">Wave ${G.wave} · level ${G.lvl} · ${fmt(G.ms)}${best ? ' · new best' : ''}</span><h2>${line}</h2>
+    <p class="sub">This run: ${G.kills} shapes. All time: ${saved.kills.toLocaleString('en')} shapes, best wave ${saved.best}.</p>
+    <button class="btn hot" id="kAgain" type="button">Fly again</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kAgain: () => { closeSheet(); newGame(); run(); }, kBye: bye});
+}
+
+/* ---------------- pause: this game's numbers and all-time numbers, with a rotating nudge or fact ---------------- */
+const PAUSE_LINES = ["Paused. The shapes will wait, but the kettle won't boil itself.", "Look up from the screen. Find the furthest thing you can see and look at it for a bit.", "Your thumbs did a lot of work. Shake your hands out.", "Good moment to refill your water glass.", "If someone is in the room with you, now is a nice time to say something to them.", "Unclench your jaw. Most people clench it while playing and never notice.", "Drop your shoulders. They have been creeping up towards your ears.", "Stand up, stretch, sit back down. Ten seconds, tops.", "Is it dark yet? Have a quick look outside.", "Breathe out slower than you breathe in. Twice.", "The game remembers where you are. You can safely leave it here.", "A walk to the window counts as a walk.", "Your eyes would like twenty seconds of something green or far away.", "Text someone you haven't talked to in a while. The game can wait.", "Pausing is a skill. You just used it.", "Quick check: hungry, thirsty or tired? Sort that out first.", "Write down one thing you want to do tomorrow.", "Roll your neck slowly, left, then right.", "If it's late, this is a perfectly good place to stop for today.", "Put on a song you like and do nothing else for its whole length.", "Your phone isn't the only battery that runs low.", "Think of a game you could play with an actual person tonight.", "Wiggle your toes. It sounds silly and it helps.", "The best score today might be an early night.", "Close your eyes for five slow breaths.", "Tidy one small thing within arm's reach.", "Sit up, or better, stand up for a minute.", "Have you eaten anything green today?", "Open a window for a minute of fresh air.", "Pick one thing you'd rather be doing. Is it a bigger thing than this?", "That game was long enough to call your mum. Just saying.", "That game was long enough to water every plant you own.", "That game took about as long as doing the dishes.", "That game was long enough to drink a big glass of water. Did you?", "That book you bought: a game's worth of time is about ten pages of it.", "There's a dinner in your fridge you could have started by now.", "You wanted an early night. That game came out of it.", "The game will still be here tomorrow. Today's sunset won't.", "You spent that game bent over your phone. How's your back?", "You sat through a whole game. Standing up takes one second.", "Clearing your desk takes about as long as a game, and it stays clear.", "That was a podcast episode's worth of time. Was the game better?", "Well played. Would you rather have played something with people?", "That game was long enough to tidy one drawer for good.", "You've earned a break. Another round isn't one.", "You barely blinked that whole game. Close your eyes for ten seconds.", "One finger did all the work that game. Give the rest of you a turn.", "Did you drink anything during that game? Now's good.", "The sky changed while you played. Go and have a look before it's dark.", "A short nap would have recharged you more than that game did."];
+const PAUSE_NEW = [["space", "A day on Venus is longer than its year."], ["space", "Light from the Sun takes about eight minutes to reach Earth."], ["space", "Footprints on the Moon could last millions of years, because there is no wind to blow them away."], ["space", "Saturn is less dense than water."], ["space", "There are more trees on Earth than stars in the Milky Way."], ["space", "Some neutron stars spin hundreds of times a second."], ["animal", "Octopuses have three hearts."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["animal", "A group of flamingos is called a flamboyance."], ["animal", "Crows can recognise individual human faces."], ["animal", "Koalas sleep for up to 20 hours a day."], ["animal", "Starfish have no brain."], ["physics", "Sound travels about four times faster in water than in air."], ["physics", "Bananas are slightly radioactive, thanks to their potassium."], ["physics", "A teaspoon of neutron star would weigh billions of tonnes."], ["physics", "Old windows are thicker at the bottom because of how the glass was made, not because glass flows."], ["random", "Honey found in ancient Egyptian tombs was still edible."], ["random", "The Eiffel Tower grows about 15 cm taller on hot summer days."], ["random", "Oxford University is older than the Aztec Empire."], ["random", "The shortest war on record lasted less than an hour."], ["random", "An ordinary fluffy cloud can weigh hundreds of tonnes."], ["dinosaur", "Birds are living dinosaurs."], ["dinosaur", "Tyrannosaurus lived closer in time to us than to Stegosaurus."], ["dinosaur", "Many dinosaurs had feathers, even ones that could not fly."], ["life hack", "Every 20 minutes, look at something 6 metres away for 20 seconds. Your eyes get a rest."], ["life hack", "A ten-minute walk after a meal helps your body handle the sugar."], ["life hack", "Charging your phone outside the bedroom makes it easier to fall asleep."], ["life hack", "Writing tomorrow's to-do list tonight helps you switch off."], ["fun", "A day on Mercury, sunrise to sunrise, lasts about 176 Earth days."], ["fun", "Wombats are the only animals known to make cube-shaped poop."]];
+let PAUSE_FACTS = null;   // filled on first use, once the break facts exist
+const clock = ms => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : `${m}:${String(s % 60).padStart(2, '0')}`; };
+let pauseRot = 0;
+function pauseInfo(cells){
+  clearInterval(pauseRot);
+  let k = Math.floor(Math.random() * 2000);
+  const say = () => {
+    const el = document.getElementById('pline'); if (!el) return clearInterval(pauseRot);
+    PAUSE_FACTS = PAUSE_FACTS || PAUSE_NEW.concat(FACTS.slice(0, 24));
+    const fact = k % 2, item = fact ? PAUSE_FACTS[(k >> 1) % PAUSE_FACTS.length] : PAUSE_LINES[(k >> 1) % PAUSE_LINES.length];
+    el.innerHTML = fact ? `<span>A ${item[0]} fact</span>${item[1]}` : `<span>Meanwhile</span>${item}`; k++;
+  };
+  setTimeout(() => { say(); pauseRot = setInterval(say, 7000); }, 0);
+  return `<div class="pstats">${cells.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><p class="pline" id="pline" aria-live="polite"></p>`;
+}
+
+function pauseSheet(){
+  if (!G || G.state !== 'play') return; G.state = 'paused'; saveRun();
+  sheet(`<span class="eyebrow">Wave ${G.wave} · paused</span><h2>Taking a break.</h2>${pauseInfo([[G.kills, 'shapes this run'], [saved.kills.toLocaleString('en'), 'shapes in total'], [clock(G.ms), 'this run'], [clock((saved.time || 0) + G.ms), 'played in total']])}
+    <button class="btn hot" id="kRes" type="button">Resume</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kRes: () => { closeSheet(); G.state = 'play'; run(); }, kBye: bye});
+}
+function bye(){ if (G) G.state = 'paused'; sheet(`<h2>Good call.</h2><p>The shapes will keep. Go do something nice.</p><button class="btn" id="kBack" type="button">Play again</button>`, {kBack: startSheet}); }
+$('#pause').onclick = pauseSheet;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseSheet(); });
+addEventListener('resize', () => { measure(); if (G) { G.x = Math.min(G.x, W - S); G.y = Math.min(G.y, H - S * 1.5); draw(); } });
+
+measure(); newGame(); G.state = 'paused'; draw(); startSheet();
+initCloud('inkraid', () => { if (G.state === 'paused' && !G.ms && $('#kGo')) startSheet(); });
+</script>

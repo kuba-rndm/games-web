@@ -1,0 +1,1410 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Spider Paper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..700&display=swap">
+<style>
+:root{
+  --paper:#F2F0EC; --paper-deep:#E5E2DC; --ink:#1E1E1E; --muted:#86837D;
+  --card:#FFFFFF; --accent:#002FA7;
+  --line:rgba(30,30,30,.16);
+  /* per-game look, set from JS */
+  --suit:#002FA7; --back:#CCD5ED; --back2:#ABBAE1; --back-scale:.42; --back-img:none;
+  --cw:40px; --ch:56px; --fs:16px; --r:5px;
+  color-scheme:light;
+}
+html{box-sizing:border-box;height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{
+  height:100%;margin:0;color:var(--ink);
+  background:var(--paper);
+  font-family:'Bricolage Grotesque',ui-rounded,system-ui,-apple-system,sans-serif;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+
+#app{height:100%;max-width:960px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 6px}
+.brand{font-family:'Bricolage Grotesque',ui-rounded,sans-serif;font-weight:600;font-size:22px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:1px}
+.brand i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;margin-left:2px;transform:translateY(-1px)}
+.stats{display:flex;gap:18px}
+.stat{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.stat b{font-family:'Bricolage Grotesque',ui-rounded,sans-serif;font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
+.stat span{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+
+/* ---------- table ---------- */
+#table{position:relative;overflow:hidden;touch-action:none}
+#deck{position:absolute;inset:0}
+.slot{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:var(--r);
+  border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--line);transition:border-color .2s,background .2s}
+.slot svg{width:46%;height:46%;--knock:var(--paper);--sw:1.4}
+.slot.stock{border-style:solid;cursor:default}
+.slot.stock span{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:calc(var(--fs)*.8);color:var(--muted)}
+.slot.target{border-color:var(--accent);background:rgba(255,90,54,.08);animation:pulse 1s ease-in-out infinite}
+
+.card{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);perspective:700px;
+  transition:transform .28s cubic-bezier(.2,.85,.25,1);touch-action:none}
+.card .inner{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
+  transform:rotateY(180deg);transition:transform .34s cubic-bezier(.3,.7,.3,1);border-radius:var(--r)}
+.card.up .inner{transform:rotateY(0deg)}
+.face,.back{position:absolute;inset:0;border-radius:var(--r);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.face{--knock:var(--card);background:var(--card);box-shadow:0 0 0 1px rgba(34,31,45,.09),0 1px 2px rgba(34,31,45,.10),0 2px 6px -2px rgba(34,31,45,.10)}
+.back{transform:rotateY(180deg);
+  box-shadow:inset 0 0 0 calc(var(--cw)*.055) var(--card),0 0 0 1px rgba(34,31,45,.08),0 1px 2px rgba(34,31,45,.10);
+  background-color:var(--back);background-image:var(--back-img);
+  background-size:calc(var(--cw)*var(--back-scale)) auto;background-position:center;transition:background-color .3s}
+.back.alt{background-color:var(--back2)}
+.face::after{content:'';position:absolute;inset:0;background:var(--paper-deep);opacity:0;transition:opacity .25s;pointer-events:none}
+.card.dim .face::after{opacity:.62}
+.card.instant,.card.instant .inner{transition:none!important}
+.card.fly{z-index:600!important}
+.card.drag{transition:none;z-index:2000!important}
+.card.drag .face{box-shadow:0 0 0 1px rgba(34,31,45,.10),0 10px 22px -6px rgba(34,31,45,.35)}
+
+.rank{position:absolute;left:calc(var(--cw)*.1);top:calc(var(--cw)*.05);
+  font-family:'Bricolage Grotesque',ui-rounded,sans-serif;font-weight:600;font-size:var(--fs);line-height:1.08;letter-spacing:-.03em;color:var(--suit)}
+.rank.ten{letter-spacing:-.09em;left:calc(var(--cw)*.06)}
+.pip{position:absolute;right:calc(var(--cw)*.09);top:calc(var(--cw)*.1);width:calc(var(--fs)*.52);height:calc(var(--fs)*.52);color:var(--suit);--sw:1.7;--fo:1.7}
+.big{position:absolute;right:-18%;bottom:-16%;width:92%;height:auto;aspect-ratio:1;color:var(--suit)}
+.big.ace{right:9%;bottom:7%;width:82%}
+.big,.letter{--fo:1.35}
+.letter{position:absolute;right:-8%;bottom:-24%;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:calc(var(--cw)*1.05);line-height:1;color:var(--suit)}
+
+.card.hint .inner{box-shadow:0 0 0 2px var(--accent);animation:pulse 1s ease-in-out infinite}
+.card.nudge .inner{animation:nudge .32s ease-in-out}
+@keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
+@keyframes pulse{50%{opacity:.72}}
+
+#deals{position:absolute;left:0;top:0;z-index:900;min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+  background:var(--ink);color:var(--card);font:600 11px/18px 'Bricolage Grotesque',sans-serif;text-align:center;pointer-events:none;
+  transition:transform .28s cubic-bezier(.2,.85,.25,1),opacity .2s}
+
+#toast{position:absolute;left:50%;bottom:14px;transform:translate(-50%,12px);opacity:0;z-index:3000;
+  background:var(--ink);color:var(--card);padding:9px 14px;border-radius:999px;font-size:13px;white-space:nowrap;
+  pointer-events:none;transition:opacity .2s,transform .25s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- bottom bar ---------- */
+.nav{display:grid;grid-template-columns:repeat(5,1fr);padding:6px 12px 10px;gap:4px;border-top:1px solid var(--line)}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 4px;border-radius:12px;transition:background .15s,opacity .15s}
+.nav button:active{background:var(--paper-deep)}
+.nav button:disabled{opacity:.32;cursor:default}
+.nav svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav span{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.nav .hintbtn svg{stroke:var(--accent)}
+
+/* ---------- sheets ---------- */
+#scrim{position:fixed;inset:0;z-index:9000;background:rgba(34,31,45,.28);display:flex;align-items:flex-end;justify-content:center;
+  padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));animation:fade .2s}
+.sheet{width:100%;max-width:400px;max-height:calc(100% - 8px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:22px;padding:22px 20px 18px;
+  box-shadow:0 20px 50px -12px rgba(34,31,45,.35);animation:rise .28s cubic-bezier(.2,.85,.25,1)}
+.sheet h2{margin:0 0 4px;font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:26px;letter-spacing:-.02em}
+.sheet p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 18px}
+.grid div{background:var(--paper);border-radius:14px;padding:12px 10px 10px}
+.grid b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.1}
+.grid span{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.sheet .played{margin:-6px 0 16px;color:var(--ink)}
+.grid.three{margin-top:0}
+.chart{margin:4px 0 6px}
+.chart svg{display:block;width:100%;height:64px}
+.chart .cap{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+.chart .cap i{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 4px 0 10px;vertical-align:0}
+.grp{margin:14px 0 4px!important;font-size:10px!important;letter-spacing:.14em;text-transform:uppercase}
+.set{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.set b{display:block;font-weight:600;font-size:15px}
+.set i{display:block;font-style:normal;font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .2s}
+.sw::before{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s}
+.sw:checked{background:var(--accent)}
+.sw:checked::before{transform:translateX(18px)}
+.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card.sel .inner{box-shadow:0 0 0 2px var(--accent)}
+.large .pip{display:none}
+.large .rank{left:calc(var(--cw)*.08);letter-spacing:-.04em}
+.row{display:flex;gap:8px}
+.btn{flex:1;height:48px;border-radius:14px;font-weight:500;font-size:15px;background:var(--paper)}
+.btn.primary{background:var(--ink);color:var(--card)}
+.btn.hot{background:var(--accent);color:#fff}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+
+/* ---------- win ---------- */
+#deck.won .slot{opacity:0;transition:opacity .4s}
+#deck.spin{animation:spin 140s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- six-in-a-row break screen ---------- */
+#break{position:fixed;inset:0;z-index:8000;background:#FF4F00;color:#1E1E1E;display:flex;align-items:center;justify-content:center;
+  padding:24px 24px calc(24px + env(safe-area-inset-bottom,0px));animation:fade .25s}
+#break .bk{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;animation:rise .45s cubic-bezier(.2,.85,.25,1)}
+#break .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+#break .mins{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:88px;line-height:.9;letter-spacing:-.04em}
+#break .mins small{font-size:28px;letter-spacing:0;margin-left:4px}
+#break .lead{margin:0;font-size:17px}
+#break .conv{margin:14px 0 18px;font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:26px;line-height:1.15;letter-spacing:-.01em;text-wrap:balance}
+#break .bk-go{width:100%;flex:none;height:54px;background:#1E1E1E;color:#FFFFFF;font-size:16px}
+#break .bk-more{align-self:center;margin-top:6px;padding:10px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+#break .adv{margin:0 0 22px;font-size:16px;line-height:1.4;text-wrap:pretty}
+
+/* ---------- win screen (layout B1) ---------- */
+#winx{position:fixed;inset:0;z-index:7000;background:var(--paper);overflow-y:auto;display:flex;justify-content:center;
+  padding:calc(26px + env(safe-area-inset-top,0px)) 24px calc(20px + env(safe-area-inset-bottom,0px));animation:fade .35s}
+#winx .wx{width:100%;max-width:420px;position:relative;z-index:1;display:flex;flex-direction:column;gap:clamp(26px,5vh,40px);
+  padding-top:clamp(40px,8vh,80px);padding-bottom:calc(var(--pkh) * .75);animation:rise .5s cubic-bezier(.2,.85,.25,1)}
+#winx{--pkw:min(27vw,112px);--pkh:calc(var(--pkw) * 1.4)}
+.wx-lib{display:block;margin:14px auto 0;padding:6px;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+/* three cards peeking up from the bottom edge, swaying a little */
+.wx-cards{position:fixed;left:0;right:0;bottom:0;height:0;z-index:0;pointer-events:none}
+.pk{position:absolute;bottom:calc(var(--pkh) * -.36);width:var(--pkw);height:var(--pkh);border-radius:10px;overflow:hidden;background:var(--card);
+  box-shadow:0 0 0 1px rgba(30,30,30,.07),0 10px 26px -10px rgba(30,30,30,.35);color:var(--suit);--knock:var(--card);
+  transform-origin:50% 100%;transform:rotate(var(--r));animation:wsway var(--d) ease-in-out infinite}
+.pk.bk{left:calc(50% - var(--pkw) * 1.42);--r:-15deg;--d:7s;background:var(--back) var(--back-img) center/calc(var(--pkw) * var(--back-scale) * 1.4) auto;box-shadow:inset 0 0 0 5px var(--card),0 10px 26px -10px rgba(30,30,30,.35)}
+.pk.nu{left:calc(50% - var(--pkw) * .5);--r:-2deg;--d:8s;animation-delay:-2s;bottom:calc(var(--pkh) * -.28)}
+.pk.fc{left:calc(50% + var(--pkw) * .44);--r:13deg;--d:6.5s;animation-delay:-4s}
+.pk b{position:absolute;left:9%;top:5%;font-size:calc(var(--pkw) * .27);font-weight:600;line-height:1;transition:opacity .3s}
+.pk svg{position:absolute;left:20%;top:30%;width:60%;height:auto}
+.pk i{position:absolute;right:-8%;bottom:-6%;font-style:normal;font-size:calc(var(--pkw) * 1.05);font-weight:700;line-height:1;transition:opacity .3s}
+.pk .swap{opacity:0}
+@keyframes wsway{0%,100%{transform:translateY(0) rotate(var(--r))}50%{transform:translateY(-6px) rotate(calc(var(--r) + 2deg))}}
+@media (prefers-reduced-motion:reduce){.pk{animation:none}}
+.wx-top{display:flex;align-items:flex-end;gap:6px}
+.wx-top .mini{width:30px;height:42px;flex:none;position:relative;border-radius:4px;overflow:hidden;background:var(--card);
+  box-shadow:0 0 0 1px rgba(30,30,30,.09),0 2px 6px -2px rgba(30,30,30,.18);color:var(--suit);--knock:var(--card)}
+.wx-top .mini b{position:absolute;left:4px;top:2px;font-size:11px;font-weight:600;line-height:1}
+.wx-top .mini svg{position:absolute;left:6px;bottom:6px;width:18px;height:18px}
+.wx-top .mini.bk{background:var(--back) var(--back-img) center/calc(30px * var(--back-scale)) auto;box-shadow:inset 0 0 0 2px var(--card),0 0 0 1px rgba(30,30,30,.08)}
+.wx-b{margin:22px 0 0;font-size:17px;line-height:1.4;text-wrap:pretty}
+.wx-b b{color:var(--accent);font-weight:700}
+.wx-c{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.wx-j{margin:0;font-size:clamp(33px,10vw,47px);font-weight:700;line-height:.98;letter-spacing:-.035em;text-wrap:balance}
+.wx-fi{margin:0;font-size:13px;color:var(--muted)}
+.wx-ft{margin:6px 0 0;font-size:22px;font-weight:600;line-height:1.25;text-wrap:pretty}
+.wx-bt{display:flex;gap:10px;margin-top:26px}
+.wx-bt .btn.hot{background:var(--accent)}
+#winx .btn:not(.hot){background:var(--paper-deep)}
+#winx .bye{justify-content:center;gap:0}
+.wx-h{margin:0;font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.02em}
+#winx .bye .wx-b{margin-top:10px}
+
+/* ---------- breathing pause: after "Move more rectangles" ---------- */
+#breathe{position:fixed;inset:0;z-index:8500;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top,0px)) 28px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;animation:fade .4s}
+#breathe .bt-step{position:absolute;left:28px;right:28px;top:50%;transform:translateY(-50%);opacity:0;transition:opacity .7s}
+#breathe .bt-step.on{opacity:1}
+#breathe .bt-intro{font-size:clamp(28px,8vw,38px);font-weight:700;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+#breathe .bt-sym{width:min(56vw,240px);height:min(56vw,240px);margin:0 auto;color:var(--suit);--knock:var(--paper);transform:scale(.72)}
+#breathe .bt-sym.go{animation:breath 7s ease-in-out 5}
+#breathe .bt-sym.go path[style*="--dx"]{animation:drift 7s ease-in-out 5}
+#breathe .bt-word{position:absolute;left:0;right:0;top:calc(50% + min(28vw,120px) + 28px);font-size:clamp(34px,10vw,46px);font-weight:700;letter-spacing:-.02em;opacity:0;transition:opacity .6s}
+#breathe .bt-word.on{opacity:1}
+#breathe .bt-cap{position:absolute;left:0;right:0;top:calc(50% + min(28vw,120px) + 36px);font-size:15px;color:var(--muted);opacity:0;transition:opacity .6s}
+#breathe .bt-cap.on{opacity:1}
+#breathe .dots{display:flex;gap:8px;justify-content:center;margin-top:10px}
+#breathe .dots i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .4s}
+#breathe .dots i.done{background:var(--suit)}
+#breathe .bt-end{display:flex;flex-direction:column;gap:12px;align-items:stretch;width:100%;max-width:340px;margin:0 auto}
+#breathe .bt-end h2{margin:0 0 14px;font-size:clamp(28px,8vw,36px);font-weight:700;line-height:1.08;letter-spacing:-.02em}
+#breathe .bt-end .btn{flex:none;height:52px}
+#breathe .bt-end .btn:not(.hot){background:var(--paper-deep)}
+@keyframes breath{0%{transform:scale(.72) rotate(0)}43%{transform:scale(1.12) rotate(8deg)}100%{transform:scale(.72) rotate(0)}}
+@keyframes drift{0%{transform:translate(0,0)}43%{transform:translate(var(--dx),var(--dy))}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){#breathe .bt-sym.go,#breathe .bt-sym.go path{animation:none}}
+
+/* ---------- symbol library ---------- */
+.lib{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
+.lib button{aspect-ratio:1;border-radius:12px;background:var(--paper);display:grid;place-items:center;--knock:var(--paper)}
+.lib svg{width:62%;height:62%}
+.libsym{width:120px;height:120px;border-radius:20px;background:var(--paper);display:grid;place-items:center;--knock:var(--paper);margin:4px 0 10px}
+.libsym svg{width:70%;height:70%}
+.libn{margin:0!important;color:var(--ink)!important;font-weight:600}
+.libft{margin:6px 0 16px!important;color:var(--ink)!important;font-size:18px!important;line-height:1.3!important;font-weight:600}
+
+}
+
+@media (min-width:700px){
+  .brand{font-size:26px}
+  .stat b{font-size:20px}
+  .stats{gap:28px}
+  .top{padding:16px 20px 10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .card,.card .inner{transition-duration:.01s!important}
+  #deck.spin{animation:none}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sp" viewBox="0 0 24 24"></symbol>
+</svg>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">spider<i></i></div>
+    <div class="stats" aria-live="off">
+      <div class="stat"><b id="vTime">0:00</b><span>Time</span></div>
+      <div class="stat"><b id="vMoves">0</b><span>Moves</span></div>
+      <div class="stat"><b id="vScore">500</b><span>Score</span></div>
+    </div>
+  </header>
+
+  <main id="table" aria-label="Spider solitaire table">
+    <div id="deck"></div>
+    <div id="deals">5</div>
+    <div id="toast" role="status"></div>
+  </main>
+
+  <nav class="nav">
+    <button id="bNew" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+    <button id="bUndo" type="button"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
+    <button id="bHint" type="button" class="hintbtn"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+    <button id="bStats" type="button"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Stats</span></button>
+    <button id="bSet" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></button>
+  </nav>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const app = $('#app'), table = $('#table'), deck = $('#deck'), dealsBadge = $('#deals'), toastEl = $('#toast');
+const LBL = [, 'A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const rank = id => id % 13 + 1;
+const KEY_GAME = 'spider.game.v1', KEY_STATS = 'spider.stats.v1';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} },
+};
+
+/* ---------------- looks: a generated symbol, one ink and a two-tone back per game ---------------- */
+const TAU = Math.PI * 2;
+const f2 = n => Math.round(n * 100) / 100;
+const XY = (r, a) => [f2(12 + r * Math.cos(a)), f2(12 + r * Math.sin(a))];
+const P = (r, a) => XY(r, a).join(' ');
+const circ = (cx, cy, r) => `M${f2(cx - r)} ${f2(cy)}a${f2(r)} ${f2(r)} 0 1 0 ${f2(2 * r)} 0a${f2(r)} ${f2(r)} 0 1 0 ${f2(-2 * r)} 0z`;
+const poly = pts => 'M' + pts.join('L') + 'Z';
+function mulberry(seed){
+  let t = seed >>> 0;
+  return () => { t += 0x6D2B79F5; let x = Math.imul(t ^ t >>> 15, 1 | t); x ^= x + Math.imul(x ^ x >>> 7, 61 | x); return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+}
+// Shapes are drawn around (0,0) along the x axis, then turned by `a` and moved to (cx, cy).
+const place = (pts, a, cx, cy) => pts.map(([x, y]) => `${f2(cx + x * Math.cos(a) - y * Math.sin(a))} ${f2(cy + x * Math.sin(a) + y * Math.cos(a))}`);
+const sample = (n, fn) => Array.from({length: n}, (_, i) => fn(i / n * TAU));
+const sgnPow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+const SHAPES = {
+  circle:   s => sample(48, t => [s * Math.cos(t), s * Math.sin(t)]),
+  ellipse:  (s, w = .62) => sample(48, t => [s * Math.cos(t), s * w * Math.sin(t)]),
+  squircle: (s, w = 1) => sample(64, t => [s * sgnPow(Math.cos(t), .5), s * w * sgnPow(Math.sin(t), .5)]),
+  lens:     (s, w = .55) => sample(48, t => [s * Math.cos(t), s * w * Math.sin(t) * Math.abs(Math.sin(t))]),
+  soft3:    s => sample(60, t => { const r = s * (1 + .17 * Math.cos(3 * t)); return [r * Math.cos(t), r * Math.sin(t)]; }),
+  drop:     (s, w = .62) => sample(56, t => [s * Math.cos(t), s * w * Math.sin(t) * ((1 + Math.cos(t)) / 2) ** .9]),
+};
+const REACH = {circle: 1, ellipse: 1, squircle: 1.19, lens: 1, soft3: 1.17, drop: 1};
+const SHAPE_NAME = {circle: 'circle', ellipse: 'oval', squircle: 'squircle', lens: 'lens', soft3: 'pebble', drop: 'drop'};
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+// Three families, all built to breathe: shapes that overlap, one continuous line, petals that open.
+const FAMILIES = [
+  {n:'overlaps', g(h){
+    const shape = h.pick(['circle', 'circle', 'ellipse', 'squircle', 'lens', 'soft3', 'drop']);
+    const n = h.pick([2, 3, 3, 4, 5, 6]), d = h.rf(1.8, 3.8) * (n > 4 ? 1.15 : 1);
+    const s = Math.min(h.rf(4.6, 6.6), (11.3 - d) / REACH[shape]);
+    const rot = h.rf(0, TAU), o = h.rf(.38, .55), spin = h.r() < .5 ? 0 : h.rf(-.6, .6);
+    h.kind = SHAPE_NAME[shape] + ' overlaps';
+    return Array.from({length: n}, (_, i) => {
+      const a = rot + i * TAU / n;
+      return {d: poly(place(SHAPES[shape](s), a + spin, 12 + d * Math.cos(a), 12 + d * Math.sin(a))), k: 'fill', o,
+              dx: f2(Math.cos(a) * 1.8), dy: f2(Math.sin(a) * 1.8)};
+    });
+  }},
+  {n:'lines', g(h){
+    const type = h.pick(['rose', 'rose', 'spiro', 'lissajous']), rot = h.rf(0, TAU), w = h.rf(.7, 1.15);
+    let pts = [];
+    if (type === 'rose') {
+      const [p, q] = h.pick([[2, 1], [3, 1], [5, 2], [5, 3], [7, 4], [4, 3], [3, 2], [5, 4], [7, 3]]);
+      const span = Math.PI * q * (p * q % 2 ? 1 : 2);
+      pts = Array.from({length: 361}, (_, i) => { const t = i / 360 * span, r = Math.cos(p / q * t); return [r * Math.cos(t), r * Math.sin(t)]; });
+    } else if (type === 'spiro') {
+      const R = 5, r = h.pick([1, 2, 3, 4]), dd = h.rf(.6, 1.8) * r, span = TAU * r / gcd(R, r);
+      pts = Array.from({length: 361}, (_, i) => { const t = i / 360 * span; return [(R - r) * Math.cos(t) + dd * Math.cos((R - r) / r * t), (R - r) * Math.sin(t) - dd * Math.sin((R - r) / r * t)]; });
+    } else {
+      const [a, b] = h.pick([[1, 2], [2, 3], [3, 4], [3, 2], [1, 3], [3, 5], [4, 5]]), ph = h.pick([Math.PI / 2, Math.PI / 4]);
+      pts = Array.from({length: 361}, (_, i) => { const t = i / 360 * TAU; return [Math.sin(a * t + ph), Math.sin(b * t)]; });
+    }
+    const m = Math.max(...pts.map(([x, y]) => Math.hypot(x, y))) || 1, k = 10.3 / m;
+    h.kind = {rose: 'rose lines', spiro: 'spirograph lines', lissajous: 'lissajous lines'}[type];
+    return [{d: 'M' + place(pts.map(([x, y]) => [x * k, y * k]), rot, 12, 12).join('L'), k: 'line', w}];
+  }},
+  {n:'blooms', g(h){
+    const shape = h.pick(['ellipse', 'lens', 'lens', 'drop', 'squircle']);
+    const n = h.ri(5, 12), off = h.rf(.5, 2.4), wid = h.rf(.36, .58), o = h.rf(.26, .42), rot = h.rf(0, TAU);
+    const len = Math.min(h.rf(4, 5.4), (11.3 - off) / 2);
+    const parts = [];
+    const ring = (cnt, L, ph, op) => { for (let i = 0; i < cnt; i++) {
+      const a = rot + ph + i * TAU / cnt, c = off + L;
+      parts.push({d: poly(place(SHAPES[shape](L, wid), a, 12 + c * Math.cos(a), 12 + c * Math.sin(a))), k: 'fill', o: op,
+                  dx: f2(Math.cos(a) * 1.3), dy: f2(Math.sin(a) * 1.3)});
+    } };
+    ring(n, len, 0, o);
+    if (h.r() < .4) ring(n, len * .6, Math.PI / n, Math.min(.6, o + .12));
+    if (h.r() < .5) parts.push({d: circ(12, 12, h.rf(1, 1.9)), k: 'fill'});
+    h.kind = SHAPE_NAME[shape] + ' blooms';
+    return parts;
+  }},
+];
+const INKS = [
+  {n:'klein blue', c:'#002FA7'}, {n:'international orange', c:'#FF4F00'}, {n:'signal red', c:'#D7263D'},
+  {n:'racing green', c:'#0B6E4F'}, {n:'violet', c:'#5B3FD1'}, {n:'graphite', c:'#1E1E1E'},
+];
+const tint = (hex, a) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
+// back patterns are printed in the game's ink, like a second riso layer
+const LINE = (c, o = .42) => `fill='none' stroke='${c}' stroke-opacity='${o}' stroke-width='1.4' stroke-linecap='round'`;
+const PATTERNS = [
+  {n:'waves',   w:16, h:8,  g:(L, c) => `<path d='M0 4q4-4 8 0t8 0' ${LINE(c)}/>`},
+  {n:'dots',    w:10, h:10, g:(L, c) => `<circle cx='5' cy='5' r='1.7' fill='${c}' fill-opacity='.36'/>`},
+  {n:'zigzags', w:12, h:8,  g:(L, c) => `<path d='M0 6l3-4 3 4 3-4 3 4' ${LINE(c)}/>`},
+  {n:'stripes', w:8,  h:8,  g:(L, c) => `<path d='M-2 2l4-4M0 8l8-8M6 10l4-4' ${LINE(c, .34)}/>`},
+  {n:'checks',  w:10, h:10, g:(L, c) => `<path d='M0 0h5v5H0zM5 5h5v5H5z' fill='${c}' fill-opacity='.14'/>`},
+  {n:'rings',   w:14, h:14, g:(L, c) => `<circle cx='7' cy='7' r='3.6' ${LINE(c)}/>`},
+  {n:'confetti',w:16, h:16, g:(L, c) => {
+    const m = L.parts.map(p => p.k === 'fill' ? `<path d='${p.d}' fill='${c}' fill-opacity='${f2((p.o || 1) * .5)}'/>`
+      : p.k === 'line' ? `<path d='${p.d}' fill='none' stroke='${c}' stroke-opacity='.36' stroke-width='${p.w * 2}' stroke-linecap='round'/>` : '').join('');
+    return `<g transform='translate(1.5 1.5) scale(.22)'>${m}</g><g transform='translate(9.5 9.5) scale(.22)'>${m}</g>`;
+  }},
+];
+const SCALES = [.34, .42, .5];
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+function makeLook(seed){
+  const r = mulberry(seed);
+  const h = {r, rf:(a, b) => a + r() * (b - a), ri:(a, b) => Math.floor(a + r() * (b - a + 1)), pick:a => a[Math.floor(r() * a.length)]};
+  const fam = Math.floor(r() * FAMILIES.length), ink = Math.floor(r() * INKS.length);
+  const pat = Math.floor(r() * PATTERNS.length), scale = SCALES[Math.floor(r() * SCALES.length)];
+  const parts = FAMILIES[fam].g(h);
+  return {seed, fam, ink, pat, scale, parts, tilt: 0, kind: h.kind || FAMILIES[fam].n};
+}
+function pickSeed(prev){
+  for (let i = 0; i < 60; i++) {
+    const s = rnd(2 ** 31), L = makeLook(s);
+    if (!prev || (L.fam !== prev.fam && L.ink !== prev.ink)) return s;
+  }
+  return rnd(2 ** 31);
+}
+function partSvg(p){
+  const drift = p.dx != null ? `--dx:${p.dx}px;--dy:${p.dy}px;` : '';
+  if (p.k === 'fill') return `<path d="${p.d}" fill="currentColor" style="${drift}${p.o ? `fill-opacity:calc(${p.o} * var(--fo,1))` : ''}"/>`;
+  if (p.k === 'neg') return `<path d="${p.d}" style="fill:var(--knock,#FFFFFF)"/>`;
+  const col = p.k === 'line' ? 'currentColor' : 'var(--knock,#FFFFFF)';
+  return `<path d="${p.d}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke:${col};stroke-width:calc(${p.w} * var(--sw,1))"/>`;
+}
+let LOOK = null;
+function applyLook(seed){
+  LOOK = makeLook(seed);
+  const inner = LOOK.parts.map(partSvg).join('');
+  $('#sp').innerHTML = LOOK.tilt ? `<g transform="rotate(${LOOK.tilt} 12 12)">${inner}</g>` : inner;
+  const pt = PATTERNS[LOOK.pat];
+  const ink = INKS[LOOK.ink].c;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${pt.w}' height='${pt.h}'>${pt.g(LOOK, ink)}</svg>`;
+  const rs = document.documentElement.style;
+  rs.setProperty('--suit', ink); rs.setProperty('--accent', ink);
+  rs.setProperty('--back', tint(ink, .2)); rs.setProperty('--back2', tint(ink, .33));
+  rs.setProperty('--back-scale', LOOK.scale);
+  rs.setProperty('--back-img', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
+const lookSeed = look => (look && look.seed != null ? look.seed : 7);
+const lookName = L => `${INKS[L.ink].n} ${L.kind}, ${PATTERNS[L.pat].n} on the back`;
+
+/* ---------------- state ---------------- */
+let S;              // {cols:[[{id,up}]], stock:[{id,up}], done:[[ids]], moves, score, elapsed, counted, won}
+let history = [];   // JSON snapshots
+const STATS0 = {played:0, won:0, streak:0, best:0, bestTime:null, bestMoves:null, quote:0, sess:null, totalMs:0, log:[], updated:0};
+const KEY_SET = 'spider.settings.v1';
+const SET0 = {tap:true, large:false, guard:true, updated:0};
+let settings = Object.assign({}, SET0, store.get(KEY_SET) || {});
+function saveSettings(){ settings.updated = Date.now(); store.set(KEY_SET, settings); cloudDirty('meta'); }
+const buzz = ms => { if (navigator.vibrate) try { navigator.vibrate(ms); } catch {} };
+let stats = Object.assign({}, STATS0, store.get(KEY_STATS) || {});
+let gameT = 0;      // when the current game last changed; 0 = fresh deal nobody has touched
+let M = {};         // metrics
+let pos = new Map();// id -> {x,y,z}
+let drag = null, busy = false, settleTimer = 0, hintTimer = 0, hintIdx = 0, hintSig = '', autoTimer = 0, noFinishSig = '';
+const els = [];     // card elements by id
+const slotEls = [];
+
+function newState(look){
+  const ids = Array.from({length:104}, (_, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) { const j = rnd(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const cols = Array.from({length:10}, () => []);
+  for (let i = 0; i < 54; i++) cols[i % 10].push({id: ids[i], up: false});
+  cols.forEach(c => c[c.length - 1].up = true);
+  const stock = ids.slice(54).map(id => ({id, up:false}));
+  return {cols, stock, done:[], moves:0, score:500, elapsed:0, counted:false, won:false, look};
+}
+const snap = () => JSON.stringify({cols:S.cols, stock:S.stock, done:S.done, moves:S.moves, score:S.score});
+function save(){ gameT = Date.now(); store.set(KEY_GAME, {S, history: history.slice(-40), t: gameT}); cloudDirty('game'); }
+function saveStats(){ stats.updated = Date.now(); store.set(KEY_STATS, stats); cloudDirty('meta'); }
+
+/* ---------------- cloud save: signed-in claude.ai viewers keep their game across devices ----------------
+   Two small documents: "spider" holds the game in progress (written after a pause in play or when the
+   app goes to the background), "spider-meta" holds stats and settings (written only when they change).
+   A write is skipped when nothing changed since the last one. */
+const cloud = {
+  game: {ref: null, timer: 0, busy: false, again: false, last: '', wait: 8000, body: () => ({S, history: history.slice(-10), t: gameT})},
+  meta: {ref: null, timer: 0, busy: false, again: false, last: '', wait: 2000, body: () => ({stats, settings})},
+};
+function cloudDirty(kind){ const c = cloud[kind]; if (c.ref) { clearTimeout(c.timer); c.timer = setTimeout(() => cloudPush(kind), c.wait); } }
+async function cloudPush(kind){
+  const c = cloud[kind];
+  if (!c.ref) return;
+  clearTimeout(c.timer);
+  if (c.busy) { c.again = true; return; }
+  const body = JSON.stringify(c.body());
+  if (body === c.last) return;
+  c.busy = true;
+  try { await c.ref.set(JSON.parse(body)); c.last = body; }
+  catch (e) { if (!e || e.code !== 'unavailable' && e.code !== 'resource_exhausted') c.ref = null; }
+  c.busy = false;
+  if (c.again) { c.again = false; cloudPush(kind); }
+}
+const cloudFlush = () => { if (cloud.game.timer) cloudPush('game'); if (cloud.meta.timer) cloudPush('meta'); };
+async function initCloud(){
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    const gameRef = db.doc('data/users/' + uid + '/spider'), metaRef = db.doc('data/users/' + uid + '/spider-meta');
+    const [gs, ms] = await Promise.all([gameRef.get(), metaRef.get()]);
+    const gd = gs.exists ? JSON.parse(JSON.stringify(gs.data())) : null;
+    // older versions kept everything in one document
+    const md = ms.exists ? JSON.parse(JSON.stringify(ms.data())) : gd && {stats: gd.stats, settings: gd.settings};
+    if (md && md.stats && (md.stats.updated || 0) > (stats.updated || 0)) {
+      stats = Object.assign({}, STATS0, md.stats); store.set(KEY_STATS, stats);
+    }
+    if (md && md.settings && (md.settings.updated || 0) > (settings.updated || 0)) {
+      settings = Object.assign({}, SET0, md.settings); store.set(KEY_SET, settings);
+      document.documentElement.classList.toggle('large', settings.large); measure(); render({instant: true});
+    }
+    const g = gd && (gd.game || gd);
+    if (g && g.S && g.S.cols && !g.S.won && (g.t || 0) > gameT && !drag && !busy) {
+      closeSheet(); clearHint(); clearTimeout(settleTimer); settleTimer = 0;
+      S = g.S; history = g.history || []; gameT = g.t;
+      store.set(KEY_GAME, {S, history, t: gameT});
+      applyLook(lookSeed(S.look)); render({instant: true});
+    }
+    cloud.game.ref = gameRef; cloud.meta.ref = metaRef;
+    cloudPush('game'); cloudPush('meta');
+  } catch {}
+}
+
+/* ---------------- dom ---------------- */
+function buildCards(){
+  const frag = document.createDocumentFragment();
+  for (let c = 0; c < 10; c++) {
+    const s = document.createElement('div'); s.className = 'slot';
+    s.innerHTML = '<svg viewBox="0 0 24 24"><use href="#sp"/></svg>';
+    slotEls.push(s); frag.appendChild(s);
+  }
+  const f = document.createElement('div'); f.className = 'slot'; slotEls.push(f); frag.appendChild(f);
+  const st = document.createElement('div'); st.className = 'slot stock'; st.innerHTML = '<span>0</span>'; slotEls.push(st); frag.appendChild(st);
+  for (let id = 0; id < 104; id++) {
+    const r = rank(id), el = document.createElement('div');
+    el.className = 'card'; el.dataset.id = id;
+    let big;
+    if (r === 1) big = '<svg class="big ace" viewBox="0 0 24 24"><use href="#sp"/></svg>';
+    else if (r > 10) big = `<span class="letter ${LBL[r].toLowerCase()}">${LBL[r]}</span>`;
+    else big = '<svg class="big" viewBox="0 0 24 24"><use href="#sp"/></svg>';
+    el.innerHTML = `<div class="inner"><div class="face${r===1?' a':''}"><span class="rank${r===10?' ten':''}">${LBL[r]}</span><svg class="pip" viewBox="0 0 24 24"><use href="#sp"/></svg>${big}</div><div class="back${id % 2 ? ' alt' : ''}"></div></div>`;
+    els[id] = el; frag.appendChild(el);
+  }
+  deck.appendChild(frag);
+}
+
+/* ---------------- layout ---------------- */
+function measure(){
+  const W = table.clientWidth, H = table.clientHeight;
+  const narrow = W < 560;
+  const pad = narrow ? 8 : 16, gap = narrow ? 4 : 10;
+  let cw = Math.floor((Math.min(W, 900) - 2 * pad - 9 * gap) / 10);
+  cw = Math.max(24, Math.min(cw, 82));
+  const ch = Math.round(cw * 1.4);
+  const fs = Math.round(Math.max(12, Math.min(cw * (settings.large ? .6 : .44), settings.large ? 36 : 28)));
+  const left = Math.round((W - (10 * cw + 9 * gap)) / 2);
+  const topY = 8, colsY = topY + ch + (narrow ? 14 : 22);
+  M = {W, H, cw, ch, fs, gap, left, topY, colsY,
+    up: Math.round(Math.max(fs * 1.3 + cw * .08, ch * .25)), upMin: Math.round(fs * 1.12 + 2),
+    down: Math.max(5, Math.round(ch * .11)), downMin: 3};
+  const rs = document.documentElement.style;
+  rs.setProperty('--cw', cw + 'px'); rs.setProperty('--ch', ch + 'px');
+  rs.setProperty('--fs', fs + 'px'); rs.setProperty('--r', Math.round(cw * .12) + 'px');
+}
+const colX = c => M.left + c * (M.cw + M.gap);
+const stockX = () => colX(9);
+const foundX = () => M.left;
+
+function colOffsets(col){
+  // vertical offsets that squeeze a tall column into the table
+  const avail = M.H - M.colsY - 10 - M.ch;
+  const nd = col.filter((c, i) => !c.up && i < col.length - 1).length;
+  const nu = Math.max(0, col.length - 1 - nd);
+  let up = M.up, down = M.down;
+  if (nd * down + nu * up > avail) {
+    up = Math.max(M.upMin, nu ? (avail - nd * down) / nu : up);
+    if (nd * down + nu * up > avail) down = Math.max(M.downMin, nd ? (avail - nu * up) / nd : down);
+    if (nd * down + nu * up > avail && nu) up = Math.max(8, (avail - nd * down) / nu);
+  }
+  return {up, down};
+}
+
+function computePositions(){
+  pos = new Map();
+  S.cols.forEach((col, c) => {
+    const {up, down} = colOffsets(col);
+    const free = col.length - runLen(col);   // cards above this index are buried
+    let y = M.colsY;
+    col.forEach((card, i) => {
+      pos.set(card.id, {x: colX(c), y, z: 10 + i, up: card.up, dim: settings.guard && card.up && i < free});
+      y += card.up ? up : down;
+    });
+  });
+  const sp = Math.round(M.cw * .26), piles = Math.ceil(S.stock.length / 10);
+  S.stock.forEach((card, i) => {
+    const p = Math.floor(i / 10);
+    pos.set(card.id, {x: stockX() - (piles - 1 - p) * sp, y: M.topY, z: 10 + i, up: false});
+  });
+  const fsp = Math.round(M.cw * .4);
+  S.done.forEach((set, k) => set.forEach(id => pos.set(id, {x: foundX() + k * fsp, y: M.topY, z: 10 + k * 20 + rank(id), up: true})));
+}
+
+function render(opt = {}){
+  computePositions();
+  const {delay, fly, instant} = opt;
+  for (let id = 0; id < 104; id++) {
+    const el = els[id], p = pos.get(id);
+    if (!p || el.classList.contains('drag')) continue;
+    if (instant) el.classList.add('instant');
+    const d = !reduced && delay && delay.has(id) ? delay.get(id) + 'ms' : '';
+    el.style.transitionDelay = d; el.firstChild.style.transitionDelay = d;
+    el.style.transform = `translate3d(${p.x}px,${p.y}px,0)`;
+    el.style.zIndex = p.z;
+    el.classList.toggle('up', p.up);
+    el.classList.toggle('dim', !!p.dim);
+    if (fly && fly.has(id)) {
+      el.classList.add('fly'); clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('fly'), 320 + (delay && delay.get(id) || 0));
+    }
+  }
+
+  // slots
+  for (let c = 0; c < 10; c++) slotEls[c].style.transform = `translate(${colX(c)}px,${M.colsY}px)`;
+  slotEls[10].style.transform = `translate(${foundX()}px,${M.topY}px)`;
+  slotEls[11].style.transform = `translate(${stockX()}px,${M.topY}px)`;
+  slotEls[11].hidden = S.stock.length > 0;
+  const deals = Math.ceil(S.stock.length / 10);
+  dealsBadge.textContent = deals;
+  dealsBadge.style.opacity = deals && !S.won ? 1 : 0;
+  dealsBadge.style.transform = `translate(${stockX() + M.cw - 12}px,${M.topY - 6}px)`;
+  if (instant) {
+    dealsBadge.style.transition = 'none';
+    void deck.offsetWidth;
+    els.forEach(e => e.classList.remove('instant')); dealsBadge.style.transition = '';
+  }
+  hud();
+}
+
+/* ---------------- rules ---------------- */
+function isRun(col, i){
+  if (!col[i] || !col[i].up) return false;
+  for (let k = i + 1; k < col.length; k++) if (rank(col[k].id) !== rank(col[k - 1].id) - 1) return false;
+  return true;
+}
+function canDrop(id, d){
+  const col = S.cols[d];
+  if (!col.length) return true;
+  const top = col[col.length - 1];
+  return top.up && rank(top.id) === rank(id) + 1;
+}
+function runLen(col){
+  if (!col.length) return 0;
+  let n = 1;
+  for (let k = col.length - 1; k > 0 && col[k - 1].up && rank(col[k - 1].id) === rank(col[k].id) + 1; k--) n++;
+  return n;
+}
+function locate(id){
+  for (let c = 0; c < 10; c++) { const i = S.cols[c].findIndex(x => x.id === id); if (i >= 0) return {where:'col', c, i}; }
+  if (S.stock.some(x => x.id === id)) return {where:'stock'};
+  return {where:'done'};
+}
+function flipTop(c){ const col = S.cols[c]; if (col.length) col[col.length - 1].up = true; }
+
+function begin(){
+  flushSettle(); clearHint(); clearSel();
+  if (S.won) return false;
+  history.push(snap()); if (history.length > 400) history.shift();
+  if (!S.counted) { S.counted = true; stats.played++; saveStats(); }
+  return true;
+}
+
+function move(c, i, d){
+  if (!begin()) return;
+  const run = S.cols[c].splice(i);
+  S.cols[d].push(...run);
+  flipTop(c);
+  S.moves++; S.score--;
+  render({fly: new Set(run.map(x => x.id))});
+  scheduleSettle(260);
+}
+
+// A move worth stopping a deal for: a whole run that can land on another column
+// (and say so when that finishes King to Ace). Splitting a run never counts.
+function tableMove(){
+  let found = null;
+  S.cols.forEach((col, s) => {
+    if (found === 'complete' || !col.length || !col[col.length - 1].up) return;
+    const start = col.length - runLen(col);
+    S.cols.forEach((dst, d) => {
+      if (d === s || !dst.length || !canDrop(col[start].id, d)) return;
+      const n = runLen(dst);
+      found = n + col.length - start >= 13 && rank(dst[dst.length - n].id) === 13 ? 'complete' : found || 'run';
+    });
+  });
+  return found;
+}
+function dealSheet(why){
+  sheet(`<h2>Still a move on the table</h2><p>${why === 'complete' ? 'You can finish a whole run from King to Ace.' : 'A run can still move to another column.'}</p>
+    <div class="row"><button class="btn primary" id="kLook" type="button">Thanks, I'll look</button><button class="btn" id="kDeal" type="button">Deal anyway</button></div>`,
+    s => { s.querySelector('#kLook').onclick = closeSheet; s.querySelector('#kDeal').onclick = () => { closeSheet(); deal(true); }; });
+}
+function deal(force){
+  if (busy || S.won || !S.stock.length) return;
+  flushSettle();
+  if (force !== true && settings.guard && !$('#scrim')) {
+    const why = tableMove();
+    if (why) { dealSheet(why); return; }
+  }
+  if (!begin()) return;
+  const delay = new Map(), fly = new Set();
+  for (let c = 0; c < 10; c++) {
+    const card = S.stock.pop(); card.up = true; S.cols[c].push(card);
+    delay.set(card.id, c * 42); fly.add(card.id);
+  }
+  S.moves++; S.score--;
+  render({delay, fly});
+  scheduleSettle(42 * 10 + 280);
+}
+
+function scheduleSettle(ms){ clearTimeout(settleTimer); settleTimer = setTimeout(settle, ms); save(); }
+function flushSettle(){ if (settleTimer) { clearTimeout(settleTimer); settle(true); } }
+function settle(quiet){
+  settleTimer = 0;
+  const delay = new Map(), fly = new Set();
+  let n = 0;
+  S.cols.forEach((col, c) => {
+    if (col.length < 13) return;
+    const tail = col.slice(-13);
+    if (rank(tail[0].id) !== 13 || !isRun(col, col.length - 13)) return;
+    col.splice(-13);
+    flipTop(c);
+    S.done.push(tail.map(x => x.id));
+    S.score += 100; n++;
+    tail.forEach((x, k) => { delay.set(x.id, (12 - k) * 28); fly.add(x.id); });
+  });
+  if (n) {
+    buzz(18);
+    render(quiet ? {} : {delay, fly});
+  }
+  if (S.done.length === 8 && !S.won) win(quiet);
+  else if (!quiet && !autoTimer) { const plan = settings.guard && planFinish(); if (plan) runFinish(plan); else checkStuck(); }
+  save();
+}
+
+/* ---------------- auto-finish: stock empty, every column is one clean run ---------------- */
+function planFinish(){
+  if (S.won || S.stock.length || S.cols.some(c => c.length && runLen(c) !== c.length)) return null;
+  const sig = snap();
+  if (sig === noFinishSig) return null;
+  const seen = new Set(); let nodes = 0;
+  const key = cs => cs.map(c => c.join('.')).sort().join('|');
+  const strip = cs => cs.forEach(c => {
+    const n = c.length;
+    if (n < 13 || c[n - 13] !== 13) return;
+    for (let k = n - 12; k < n; k++) if (c[k] !== c[k - 1] - 1) return;
+    c.splice(n - 13);
+  });
+  const gen = cs => {
+    const out = [], empty = cs.findIndex(c => !c.length);
+    cs.forEach((col, s) => {
+      if (!col.length) return;
+      let i = col.length - 1;
+      while (i > 0 && col[i - 1] === col[i] + 1) i--;
+      for (let k = i; k < col.length; k++) cs.forEach((dst, d) => {
+        if (d === s) return;
+        if (dst.length) {
+          if (dst[dst.length - 1] !== col[k] + 1) return;
+          let run = 1;
+          for (let j = dst.length - 1; j > 0 && dst[j - 1] === dst[j] + 1; j--) run++;
+          out.push({s, i: k, d, p: run + col.length - k + (k === 0 ? 6 : 0)});
+        } else if (d === empty && k > 0) out.push({s, i: k, d, p: 0});
+      });
+    });
+    return out.sort((a, b) => b.p - a.p);
+  };
+  const dfs = (cs, path) => {
+    if (cs.every(c => !c.length)) return path;
+    if (++nodes > 15000) return null;
+    const k = key(cs);
+    if (seen.has(k)) return null;
+    seen.add(k);
+    for (const m of gen(cs)) {
+      const n = cs.map(c => c.slice());
+      n[m.d].push(...n[m.s].splice(m.i));
+      strip(n);
+      const r = dfs(n, path.concat([m]));
+      if (r || nodes > 15000) return r;
+    }
+    return null;
+  };
+  const plan = dfs(S.cols.map(c => c.map(x => rank(x.id))), []);
+  if (!plan) noFinishSig = sig;
+  return plan;
+}
+function runFinish(plan){
+  busy = true; clearHint();
+  toast('All clean runs. Finishing it for you');
+  let i = 0;
+  const step = () => {
+    if (i >= plan.length) {
+      autoTimer = 0;
+      setTimeout(() => { if (!S.won) busy = false; }, 900);
+      return;
+    }
+    const m = plan[i++];
+    move(m.s, m.i, m.d);
+    autoTimer = setTimeout(step, reduced ? 70 : 150);
+  };
+  autoTimer = setTimeout(step, 500);
+}
+
+function undo(){
+  if (busy || S.won || !history.length) return;
+  clearSel();
+  clearTimeout(settleTimer); settleTimer = 0; clearHint();
+  const prev = JSON.parse(history.pop());
+  const moves = S.moves + 1;
+  Object.assign(S, prev);
+  S.moves = moves; S.score = prev.score - 1;
+  render({fly: new Set(Array.from({length:104}, (_, i) => i))});
+  save();
+}
+
+/* ---------------- moves & hints ---------------- */
+function allMoves(){
+  const res = [];
+  S.cols.forEach((col, s) => {
+    if (!col.length) return;
+    let i = col.length - 1;
+    while (i > 0 && col[i - 1].up && rank(col[i - 1].id) === rank(col[i].id) + 1) i--;
+    const card = col[i], below = col[i - 1];
+    S.cols.forEach((dst, d) => {
+      if (d === s) return;
+      if (dst.length) {
+        if (!canDrop(card.id, d)) return;
+        let pri = !below ? 300 : !below.up ? 400 : 200;
+        res.push({s, i, d, pri: pri + runLen(dst)});
+      } else if (below) {
+        res.push({s, i, d, pri: !below.up ? 150 : 50});
+      }
+    });
+    // partial runs: split so the lower part lands on a matching top
+    for (let k = i + 1; k < col.length; k++) {
+      S.cols.forEach((dst, d) => {
+        if (d !== s && dst.length && canDrop(col[k].id, d) && runLen(dst) > col.length - i - (col.length - k))
+          res.push({s, i:k, d, pri: 100 + runLen(dst)});
+      });
+    }
+  });
+  // one empty-column move per source is enough
+  const seen = new Set();
+  return res.sort((a, b) => b.pri - a.pri).filter(m => {
+    if (S.cols[m.d].length) return true;
+    const key = m.s + ':' + m.i; if (seen.has(key)) return false; seen.add(key); return true;
+  });
+}
+
+function clearHint(){
+  clearTimeout(hintTimer);
+  document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+  document.querySelectorAll('.slot.target').forEach(e => e.classList.remove('target'));
+}
+function hint(){
+  if (busy || S.won) return;
+  flushSettle(); clearHint();
+  const list = allMoves();
+  const sig = snap();
+  if (sig !== hintSig) { hintSig = sig; hintIdx = 0; }
+  if (!list.length) {
+    if (S.stock.length) {
+      S.stock.slice(-1).forEach(x => els[x.id].classList.add('hint'));
+      toast('No moves on the table. Deal a new row');
+    } else toast('No moves left. Try undo or start a new game');
+    hintTimer = setTimeout(clearHint, 1600);
+    return;
+  }
+  showMove(list[hintIdx % list.length], 1600); hintIdx++;
+}
+function showMove(m, ms){
+  S.cols[m.s].slice(m.i).forEach(x => els[x.id].classList.add('hint'));
+  const dst = S.cols[m.d];
+  if (dst.length) els[dst[dst.length - 1].id].classList.add('hint');
+  else slotEls[m.d].classList.add('target');
+  hintTimer = setTimeout(clearHint, ms);
+}
+
+// A tap anywhere on a column moves its whole run when it can (onto the longest matching run),
+// then the exact cards that were tapped, then the whole run into an empty column if that frees something.
+function smartMove(c, tapped){
+  const col = S.cols[c], start = col.length - runLen(col);
+  const ontoRun = k => {
+    let best = -1, bs = -1;
+    S.cols.forEach((dst, d) => {
+      if (d === c || !dst.length || !canDrop(col[k].id, d)) return;
+      const sc = runLen(dst) * 20 - Math.abs(d - c);
+      if (sc > bs) { bs = sc; best = d; }
+    });
+    return best;
+  };
+  const tries = tapped > start ? [start, tapped] : [start];
+  for (const k of tries) { const d = ontoRun(k); if (d >= 0) { move(c, k, d); return; } }
+  if (start > 0) {
+    let best = -1, dist = 99;
+    S.cols.forEach((dst, d) => { if (!dst.length && Math.abs(d - c) < dist) { dist = Math.abs(d - c); best = d; } });
+    if (best >= 0) { move(c, start, best); return; }
+  }
+  nudge(col.slice(tapped > start ? tapped : start).map(x => x.id));
+}
+// With "tap to move" off: the first tap picks a run, a tap on another column drops it there.
+let sel = null;
+function clearSel(){ if (sel) { document.querySelectorAll('.card.sel').forEach(e => e.classList.remove('sel')); sel = null; } }
+function pickTap(c, tapped){
+  const col = S.cols[c], start = col.length - runLen(col);
+  if (sel && sel.c !== c && canDrop(S.cols[sel.c][sel.i].id, c)) { const s0 = sel; clearSel(); move(s0.c, s0.i, c); return; }
+  const i = tapped >= start ? tapped : start;
+  const same = sel && sel.c === c && sel.i === i;
+  clearSel();
+  if (same) return;
+  sel = {c, i};
+  col.slice(i).forEach(x => els[x.id].classList.add('sel'));
+}
+// Empty space counts as a column only down to about a thumb's width below its last card.
+function colAt(x, y){
+  const [lx, ly] = toLocal(x, y);
+  if (ly < M.colsY - 4) return -1;
+  for (let c = 0; c < 10; c++) if (lx >= colX(c) - M.gap / 2 && lx <= colX(c) + M.cw + M.gap / 2) {
+    const col = S.cols[c], p = col.length && pos.get(col[col.length - 1].id);
+    return ly <= (p ? p.y : M.colsY) + M.ch + 64 ? c : -1;
+  }
+  return -1;
+}
+
+function nudge(ids){
+  ids.forEach(id => { const e = els[id]; e.classList.remove('nudge'); void e.offsetWidth; e.classList.add('nudge'); });
+}
+
+// viewport point -> table coordinates
+function toLocal(x, y){
+  const r = table.getBoundingClientRect();
+  return [x - r.left, y - r.top];
+}
+
+/* ---------------- input ---------------- */
+table.addEventListener('pointerdown', e => {
+  if (busy || S.won || drag || e.button > 0) return;
+  const el = e.target.closest('.card');
+  let c, i = -1;
+  if (el) {
+    const loc = locate(+el.dataset.id);
+    if (loc.where === 'stock') { deal(); return; }
+    if (loc.where !== 'col') return;
+    c = loc.c; i = loc.i;
+  } else {
+    c = colAt(e.clientX, e.clientY);   // empty space under a column counts as that column
+    if (c < 0) return;
+  }
+  const col = S.cols[c];
+  if (!col.length) {
+    if (sel) { const s0 = sel; clearSel(); move(s0.c, s0.i, c); }   // drop a picked run into an empty column
+    return;
+  }
+  if (!col[col.length - 1].up) return;
+  const start = col.length - runLen(col), exact = i >= start;
+  // pressing a buried or face-down card grabs the whole run below it
+  const from = exact ? i : start, ids = col.slice(from).map(x => x.id);
+  const [x0, y0] = toLocal(e.clientX, e.clientY);
+  drag = {c, i: from, tapped: exact ? i : -1, ids, x0, y0, base: ids.map(i => pos.get(i)), moving: false, pid: e.pointerId};
+  try { table.setPointerCapture(e.pointerId); } catch {}
+});
+table.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const [lx, ly] = toLocal(e.clientX, e.clientY), dx = lx - drag.x0, dy = ly - drag.y0;
+  if (!drag.moving) {
+    if (Math.hypot(dx, dy) < 7) return;
+    drag.moving = true; clearHint();
+    drag.ids.forEach(id => els[id].classList.add('drag'));
+  }
+  drag.dx = dx; drag.dy = dy;
+  const tilt = Math.max(-5, Math.min(5, dx * .03));
+  drag.ids.forEach((id, k) => {
+    const b = drag.base[k];
+    els[id].style.transform = `translate3d(${b.x + dx}px,${b.y + dy}px,0) rotate(${tilt}deg)`;
+  });
+});
+function endDrag(e, cancelled){
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d0 = drag; drag = null;
+  if (!d0.moving) { if (!cancelled) (settings.tap ? smartMove : pickTap)(d0.c, d0.tapped); return; }
+  clearSel();
+  d0.ids.forEach(id => els[id].classList.remove('drag'));
+  if (cancelled) { render(); return; }
+  const x0 = d0.base[0].x + d0.dx, x1 = x0 + M.cw;
+  let best = null, bestOv = 0;
+  for (let d = 0; d < 10; d++) {
+    if (d === d0.c || !canDrop(d0.ids[0], d)) continue;
+    const ov = Math.min(x1, colX(d) + M.cw) - Math.max(x0, colX(d));
+    if (ov > bestOv) { bestOv = ov; best = d; }
+  }
+  if (best !== null && bestOv > M.cw * .15) move(d0.c, d0.i, best);
+  else render();
+}
+table.addEventListener('pointerup', e => endDrag(e, false));
+table.addEventListener('pointercancel', e => endDrag(e, true));
+table.addEventListener('contextmenu', e => e.preventDefault());
+
+$('#bUndo').onclick = undo;
+$('#bHint').onclick = hint;
+$('#bNew').onclick = () => {
+  if (busy && !S.won) return;
+  if (S.counted && !S.won) confirmNew(); else newGameFlow();
+};
+$('#bStats').onclick = showStats;
+$('#bSet').onclick = showSettings;
+document.addEventListener('keydown', e => {
+  if (e.target.closest('#scrim')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'h') hint();
+  else if (e.key === 'd' || e.key === ' ') { e.preventDefault(); deal(); }
+});
+
+/* ---------------- hud, timer, toast ---------------- */
+function fmt(ms){
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+function hud(){
+  $('#vTime').textContent = fmt(S.elapsed);
+  $('#vMoves').textContent = S.moves;
+  $('#vScore').textContent = S.score;
+  $('#bUndo').disabled = !history.length || S.won;
+}
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  if (S && S.counted && !S.won && !document.hidden) {
+    S.elapsed += now - last; $('#vTime').textContent = fmt(S.elapsed);
+  }
+  last = now;
+}, 500);
+document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) { save(); cloudFlush(); } });
+window.addEventListener('pagehide', () => { save(); cloudFlush(); });
+
+function toast(msg, ms = 2200){
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastEl._t); toastEl._t = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+/* ---------------- sheets ---------------- */
+function sheet(html, bind){
+  closeSheet();
+  const s = document.createElement('div'); s.id = 'scrim';
+  s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  s.addEventListener('pointerdown', e => { if (e.target === s) closeSheet(); });
+  app.appendChild(s);
+  bind(s);
+  const f = s.querySelector('.btn.primary, .btn.hot'); if (f) f.focus({preventScroll: true});
+}
+function closeSheet(){ const s = $('#scrim'); if (s) s.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+function confirmNew(){
+  sheet(`<h2>Start over?</h2><p>This game is still open. Starting a new one counts it as a loss and resets your streak.</p>
+    <div class="row"><button class="btn" id="kKeep" type="button">Keep playing</button><button class="btn hot" id="kNew" type="button">New game</button></div>`,
+    s => { s.querySelector('#kKeep').onclick = closeSheet; s.querySelector('#kNew').onclick = () => { closeSheet(); newGameFlow(); }; });
+}
+const BOOKS = [[96, 'The Little Prince'], [127, 'The Old Man and the Sea'], [180, 'The Great Gatsby'], [310, 'The Hobbit'], [600, 'Dune'], [1225, 'War and Peace']];
+function bookLine(ms){
+  const p = pages(ms);
+  if (p >= 2 * 1225) return `That is War and Peace, ${Math.floor(p / 1225)} times over.`;
+  const fit = BOOKS.filter(([n]) => n <= p).pop();
+  return fit ? `That is ${fit[1]}, cover to cover.` : `That is about ${p} pages of a book.`;
+}
+function lastGamesChart(){
+  const log = (stats.log || []).slice(-20);
+  if (log.length < 2) return '';
+  const max = Math.max(...log.map(g => g.ms), 60e3), w = 200 / 20;
+  const bars = log.map((g, k) => {
+    const h = Math.max(3, Math.round(g.ms / max * 56));
+    return `<rect x="${k * w + 1}" y="${60 - h}" width="${w - 2}" height="${h}" rx="1.5" fill="${g.won ? 'var(--accent)' : 'var(--line)'}"/>`;
+  }).join('');
+  return `<div class="chart"><svg viewBox="0 0 200 60" preserveAspectRatio="none" role="img" aria-label="Minutes per game for the last ${log.length} games">${bars}</svg>
+    <div class="cap"><span>Last ${log.length} games, minutes each</span><span><i style="background:var(--accent)"></i>won<i style="background:var(--line)"></i>gave up</span></div></div>`;
+}
+function showStats(){
+  const rate = stats.played ? Math.round(stats.won / stats.played * 100) + '%' : '–';
+  const weekMs = (stats.log || []).filter(g => Date.now() - g.t < 7 * 864e5).reduce((a, g) => a + g.ms, 0);
+  const tm = ms => { if (ms < 60e3) return '–'; const m = mins(ms); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+  sheet(`<h2>Your stats</h2><p>This deck: ${lookName(LOOK)}.</p>
+    <div class="grid">
+      <div><b>${stats.played}</b><span>Played</span></div>
+      <div><b>${stats.won}</b><span>Won</span></div>
+      <div><b>${rate}</b><span>Win rate</span></div>
+      <div><b>${stats.streak}</b><span>Streak</span></div>
+      <div><b>${stats.best || 0}</b><span>Best streak</span></div>
+      <div><b>${stats.bestTime != null ? fmt(stats.bestTime) : '–'}</b><span>Best time</span></div>
+    </div>
+    <div class="grid three">
+      <div><b>${stats.bestMoves ?? '–'}</b><span>Fewest moves</span></div>
+      <div><b>${tm(weekMs)}</b><span>This week</span></div>
+      <div><b>${tm(stats.totalMs || 0)}</b><span>All time</span></div>
+    </div>
+    ${lastGamesChart()}
+    ${stats.totalMs >= 60e3 ? `<p class="played">${fmtMins(stats.totalMs)} of solitaire. ${bookLine(stats.totalMs)}</p>` : ''}
+    ${(stats.lib || []).length ? `<div class="row" style="margin-bottom:8px"><button class="btn" id="kLib" type="button">Your symbols (${stats.lib.length})</button></div>` : ''}
+    <div class="row"><button class="btn primary" id="kClose" type="button">Back to the table</button></div>`,
+    s => { s.querySelector('#kClose').onclick = closeSheet; const l = s.querySelector('#kLib'); if (l) l.onclick = showLibrary; });
+}
+function symbolSvg(seed){
+  const L = makeLook(seed), inner = L.parts.map(partSvg).join('');
+  return `<svg viewBox="0 0 24 24" style="color:${INKS[L.ink].c}" aria-hidden="true">${L.tilt ? `<g transform="rotate(${L.tilt} 12 12)">${inner}</g>` : inner}</svg>`;
+}
+function showLibrary(){
+  const lib = stats.lib || [];
+  sheet(`<h2>Your symbols</h2><p>One for every win, newest first. Tap one for its fact.</p>
+    <div class="lib">${lib.map((g, i) => ({g, i})).reverse().map(({g, i}) => `<button type="button" data-i="${i}" aria-label="Symbol ${i + 1}">${symbolSvg(g.s)}</button>`).join('')}</div>
+    <div class="row"><button class="btn primary" id="kClose" type="button">Done</button></div>`,
+    s => {
+      s.querySelector('#kClose').onclick = closeSheet;
+      s.querySelectorAll('.lib button').forEach(b => b.onclick = () => showSymbol(+b.dataset.i));
+    });
+}
+function showSymbol(i){
+  const g = stats.lib[i], [cat, fact] = COPY.facts[g.f] || ['random', ''];
+  const date = new Date(g.t).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+  sheet(`<div class="libsym">${symbolSvg(g.s)}</div>
+    <p class="libn">No. ${i + 1} &middot; ${lookName(makeLook(g.s))}</p>
+    <p>${date} &middot; ${fmt(g.ms)} &middot; ${g.mv} moves</p>
+    <p style="margin:0">${factIntro(cat)}</p><p class="libft">${fact}</p>
+    <div class="row"><button class="btn" id="kBack" type="button">All symbols</button><button class="btn primary" id="kClose" type="button">Done</button></div>`,
+    s => { s.querySelector('#kBack').onclick = showLibrary; s.querySelector('#kClose').onclick = closeSheet; });
+}
+
+/* ---------------- settings: the assistants menu ---------------- */
+const SETTINGS_UI = [
+  ['tap', 'Tap to move', 'A tap sends cards to the best spot. Off: tap to pick, tap again to drop.'],
+  ['large', 'Large numbers', 'Bigger ranks on the cards. Easier to read on a small screen.'],
+  ['guard', 'Guardrails', 'Finishes the game for you once every column is one clean run, checks with you before dealing while a run can still move, and greys out blocked cards.'],
+];
+function showSettings(){
+  const rows = SETTINGS_UI.map(r => r.length === 1 ? `<p class="grp">${r[0]}</p>`
+    : `<label class="set" for="s_${r[0]}"><span><b>${r[1]}</b><i>${r[2]}</i></span><input type="checkbox" class="sw" id="s_${r[0]}" data-k="${r[0]}"${settings[r[0]] ? ' checked' : ''}></label>`).join('');
+  sheet(`<h2>Settings</h2><p>Saved with your game.</p>${rows}
+    <div class="row" style="margin-top:18px"><button class="btn primary" id="kClose" type="button">Done</button></div>`,
+    s => {
+      s.querySelector('#kClose').onclick = closeSheet;
+      s.querySelectorAll('.sw').forEach(inp => inp.onchange = () => {
+        settings[inp.dataset.k] = inp.checked; saveSettings();
+        if (inp.dataset.k === 'large') { document.documentElement.classList.toggle('large', settings.large); measure(); render({instant: true}); }
+        if (inp.dataset.k === 'guard') render();
+        if (inp.dataset.k === 'tap') clearSel();
+      });
+    });
+}
+
+/* ---------------- new game & win ---------------- */
+// Copy picked in the "Spider: copy checklist" doc (Oct 2026).
+const COPY = {"congrats": ["Congratulations. You spent {min} minutes moving rectangles and beat this game in the end.", "You did it. {min} minutes, 104 rectangles, one very tidy table.", "Solved. {min} minutes well spent, depending on who you ask."], "convert": ["You could have walked {km} km instead.", "You could have read {pages} pages instead.", "You could have folded {shirts} T-shirts instead."], "intro": ["At least here's a {category} fact:"], "winButtons": ["Deal again", "Back to real life"], "jabs": ["Your table is spotless now. Is your room?", "That game was long enough to call your mum. Just saying.", "Honest question: did you enjoy that, or did your thumbs just keep going?", "That game was long enough to water every plant you own.", "That email you've been meaning to answer would have taken less time than this game.", "You've been in this game a while. Did you get outside today like you meant to?", "That game took about as long as doing the dishes.", "You sorted 104 cards. The life admin you keep putting off is maybe ten things.", "That game could have been a message to a friend. They'd remember it. The cards won't.", "If your eight-year-old self had this much free time, what would they have done with it?", "That game was long enough to drink a big glass of water. Did you?", "You held your shoulders up the whole game. Drop them and stretch for a minute instead of dealing again.", "That friend you've been meaning to text: did you? This would have been the moment.", "That book you bought: a game's worth of time is about ten pages of it.", "The cards are sorted. The laundry would have taken about as long.", "You could have spent that game looking out of the window. Try one minute of it now.", "Your thumbs got a full workout. Your legs could get one in the same time.", "Was that game as good as the first one today? If not, that's your sign.", "You're clearly good at focusing. What would you get done if you pointed it at your own thing?", "That hobby you keep meaning to start fits into the time you just spent here.", "There's a dinner in your fridge you could have started by now.", "That was a whole game. Was it the break you needed? Either way, you choose the next half hour.", "The sky did a lot while you were sorting cards. Go and see what's left of it.", "One more game, or that small thing you've been putting off? It would take about as long.", "A game like that is about the time it takes to learn the first chords of a song.", "You're doing fine. You'd be doing even better after a stretch instead of another round.", "A short walk takes about as long as that game. It would make the next one feel earned.", "Your to-do list has one item that fits exactly into the time you just spent.", "That game was long enough to send someone a voice message they'd smile at.", "You wanted an early night. That game came out of it.", "The cards don't clap when you win. The person you could have called would.", "You could have opened a window while that game was running. You still can.", "You brought order to 104 cards. The kitchen counter is next, and it's shorter.", "The game will still be here tomorrow. Today's sunset won't.", "That game took about as long as a proper pot of tea. Make one next time instead.", "That idea you had in the shower: did you write it down and tell that friend like you wanted? That game was the time to do it.", "You could have spent that game being bad at something new. That's how you get good at it.", "Your eyes spent the whole game 30 cm from a screen. Give them something far away now.", "You spent that game bent over your phone. How's your back?", "Laughing with someone beats winning alone. Who could you have called just now?", "You sat through a whole game. Standing up takes one second.", "Your friends would have liked the time you just gave to the cards.", "Clearing your desk takes about as long as a game, and it stays clear.", "That was a podcast episode's worth of time. Was the game better?", "Well played. Would you rather have played something with people?", "You knew where every card went. Do you know where your keys are?", "That game was long enough to tidy one drawer for good.", "Ten minutes of cooking would have given you more than this game did. And dinner.", "You've earned a break. Another round isn't one.", "You barely blinked that whole game. Close your eyes for ten seconds.", "That was long enough to reply to that sibling, cousin or old friend. Did you?", "One finger did all the work that game. Give the rest of you a turn.", "That game was about as long as a walk around the block. The block has better air.", "Did you drink anything during that game? Now's good.", "You wanted something done today. Half of it would have fit into that game.", "The sky changed while you played. Go and have a look before it's dark.", "A short nap would have recharged you more than that game did.", "Will you remember this game tomorrow? Spend the next half hour on something you will.", "Your neighbour's cat explored more while you played than you did today.", "That was long enough to write down three things that went well today.", "You could have printed one of your photos and hung it up in that time.", "This game never ends. Your free time does.", "That saved recipe takes about two games' worth of time. Tonight?", "You clearly like puzzles. A real jigsaw doesn't need charging.", "That game was long enough to walk to the library and back.", "You could teach someone this game with real cards. That's more fun for both of you.", "What did you want to look up today? You had the time just now.", "Stop while it's still fun. That was a good one to stop on.", "You put 104 cards in order. Your wardrobe would take about the same.", "You spent that game indoors. What does the weather actually feel like today?", "A song you love lasts three minutes. Put one on instead of dealing again.", "You won. Tell someone. It's a good excuse to talk to them.", "Waiting for something? Carry on. Otherwise, that was your break.", "That game was long enough to walk to the nearest tree and back. Twice.", "Your bed is either unmade or calling you. Both fit into the time you just spent.", "Who haven't you spoken to this year? A message takes less than a game.", "You solved this. Is there something of your own that needs solving?", "Your brain is warmed up from that game. Point it at something you care about.", "Water, a stretch and an open window take less time than one game.", "That game was long enough to draw something badly. Badly drawn things are still yours.", "You've got more interesting things in you than solitaire. That game was time for one of them.", "Your shoes have been waiting by the door the whole game.", "One game is a break. Two is a pattern. Three is an evening.", "When was your last lunch break without a screen? The next one could start now.", "Was anyone around you while you played? Say hi.", "Closing this app is the first step of a good evening.", "You played well. Now take it outside.", "The cards are back in order. Good moment to call it a session.", "That game was the length of a few good songs. Was it better than them?", "The habit you want to build fits into the time you just spent here.", "This game tells you to stop. That's not a bug.", "You could have made toast, at least. Toast counts as making something.", "If you needed a rest, that counted. If you were putting something off, it's one small step away.", "Every game here ends the same way. Your evening doesn't have to.", "You've got the hang of this. Time to get the hang of something new.", "Your phone charged a bit while you played. Did you?", "The game was free. The time wasn't.", "Close the app while the win still feels good.", "A sunset happened somewhere while you sorted cards.", "That game was long enough for half a short walk. Go and do the whole one."], "facts": [["space", "On Mars, sunsets are blue."], ["space", "About 1.3 million Earths would fit inside the Sun."], ["space", "A day on Venus (243 Earth days) is longer than its year (225)."], ["space", "Saturn is less dense than water. In a big enough bathtub, it would float."], ["space", "Olympus Mons on Mars is about two and a half times taller than Everest."], ["space", "The sunlight on your face left the Sun about 8 minutes and 20 seconds ago."], ["space", "The Moon drifts about 3.8 cm further from Earth every year."], ["space", "The footprints from the Moon landings could last for millions of years. Nothing there to wipe them away."], ["space", "Neptune was found with maths before anyone saw it, predicted from wobbles in the orbit of Uranus."], ["space", "There are more trees on Earth, around three trillion, than stars in the Milky Way."], ["space", "A teaspoon of neutron star would weigh around a billion tonnes."], ["space", "Space is silent. There is no air to carry sound."], ["space", "Astronauts grow up to 3% taller in orbit, because their spine stretches without gravity."], ["space", "The space station circles Earth about every 90 minutes, so its crew sees around 16 sunrises a day."], ["space", "Uranus spins on its side, tilted about 98 degrees."], ["space", "Jupiter's Great Red Spot is a storm wider than Earth."], ["space", "A year on Mercury lasts just 88 Earth days."], ["space", "On Mercury, one sunrise to the next takes about 176 Earth days. That's two of its years."], ["space", "The Sun holds about 99.8% of all the mass in the solar system."], ["space", "Venus spins backwards, so there the Sun rises in the west."], ["space", "Light from the most distant galaxies we can see left them before Earth existed."], ["space", "Astronauts say space smells like seared steak and hot metal."], ["space", "The Moon has moonquakes."], ["space", "Mars has two tiny moons, Phobos and Deimos: Fear and Dread."], ["space", "Phobos is slowly spiralling into Mars and will break apart in tens of millions of years."], ["space", "On the Moon you'd weigh about a sixth of what you weigh on Earth."], ["space", "Voyager 1, launched in 1977, is more than 24 billion km away and still sending messages."], ["space", "The Voyager Golden Record carries greetings in 55 languages and the sound of a kiss."], ["space", "Drive a car straight up at 100 km/h and you'd reach space in about an hour."], ["space", "Pluto hasn't finished a single lap around the Sun since it was discovered in 1930."], ["space", "The Sun is about 4.6 billion years old, roughly halfway through its life."], ["space", "There's a giant cloud of alcohol near the centre of our galaxy, in Sagittarius B2."], ["space", "Astronauts drink recycled sweat and urine. After cleaning, it's purer than most tap water."], ["space", "The coldest known place in the universe is the Boomerang Nebula, about −272 °C."], ["space", "Earth isn't perfectly round. It bulges at the equator."], ["space", "Days on Earth get longer by about 1.7 milliseconds every century."], ["space", "There are more stars in the universe than grains of sand on all Earth's beaches."], ["space", "Every atom of iron in your blood was made inside a star."], ["space", "Halley's Comet comes back about every 76 years. Next visit: 2061."], ["space", "On Venus it's hot enough to melt lead: about 465 °C."], ["space", "Jupiter has more than 90 known moons."], ["space", "Saturn's rings are mostly water ice, and in places only about 10 metres thick."], ["space", "The energy in today's sunlight took tens of thousands of years to travel from the Sun's core to its surface."], ["space", "The Moon has no dark side. It has a far side we never see from Earth."], ["space", "Most shooting stars are specks of dust smaller than a grain of sand."], ["space", "The first photo of a black hole was taken in 2019, in a galaxy called M87."], ["space", "The Moon is roughly as wide as Australia."], ["space", "A day on Jupiter lasts less than 10 hours."], ["space", "Sunlight takes about 4 hours to reach Neptune."], ["space", "The International Space Station is about the size of a football pitch."], ["physics", "Sound travels about four times faster in water than in air."], ["physics", "Moonlight takes about 1.3 seconds to reach your eyes."], ["physics", "A lightning bolt is roughly five times hotter than the surface of the Sun."], ["physics", "Under some conditions hot water freezes faster than cold. Physicists still argue about why."], ["physics", "Fold a sheet of paper 42 times and it would reach the Moon. You can't, but the maths can."], ["physics", "Old windows are thicker at the bottom because of how glass was made, not because glass slowly flows."], ["physics", "Remove the empty space from every atom in every human, and all of humanity would fit in a sugar cube."], ["physics", "A rainbow is a full circle. The ground hides the bottom half."], ["physics", "Bananas are very slightly radioactive, thanks to their potassium."], ["physics", "Ice floats because water expands when it freezes."], ["physics", "Light takes about 100,000 years to cross the Milky Way."], ["physics", "Without Einstein's relativity, your phone's GPS would drift by around 10 km a day."], ["physics", "Time passes a tiny bit faster on a mountain top than at sea level."], ["physics", "The Eiffel Tower grows up to 15 cm taller on hot summer days."], ["physics", "Cooled close to absolute zero, liquid helium can creep up the walls of its container."], ["physics", "There are more molecules in a glass of water than glasses of water in all the oceans."], ["physics", "The sky is blue because air scatters blue light more than red."], ["physics", "Sunsets are red for the same reason: over the long path, most of the blue gets scattered away."], ["physics", "On the Moon, an astronaut dropped a hammer and a feather. They landed at the same moment."], ["physics", "On top of Everest, water boils at only about 70 °C."], ["physics", "The microwave oven was invented after a chocolate bar melted in an engineer's pocket near a radar set."], ["physics", "The coldest anything can be is −273.15 °C, absolute zero."], ["physics", "Diamonds and pencil lead are both pure carbon, arranged differently."], ["physics", "Glass is made mostly from sand."], ["physics", "Sitting still, your body gives off about as much heat as a 100-watt light bulb."], ["physics", "Snowflakes are six-sided because of the way water molecules link up."], ["physics", "Metal feels colder than wood at the same temperature because it pulls heat from your hand faster."], ["physics", "Drop a hanging Slinky and its bottom end floats in mid-air for a moment."], ["physics", "Bubbles are round because a sphere holds the most air with the least surface."], ["physics", "At its triple point, water can boil and freeze at the same time."], ["physics", "In water, light slows down to about 225,000 km per second."], ["physics", "In a wire, electrons crawl along at less than a millimetre per second. The signal is what's fast."], ["physics", "A spinning ball curves through the air because of the Magnus effect."], ["physics", "If Earth were the size of a marble, its atmosphere would be about as thick as a sheet of paper."], ["physics", "The fastest wind gust ever measured outside a tornado was 408 km/h, in Australia in 1996."], ["physics", "Thunder is the sound of air expanding explosively after lightning heats it."], ["physics", "Count the seconds between flash and thunder, divide by three, and you know how many kilometres away the storm is."], ["physics", "A rubber band gets warm when you stretch it quickly. Try it against your lip."], ["physics", "Mirrors don't swap left and right. They swap front and back."], ["physics", "One gram of gold can be hammered into a sheet about a square metre wide."], ["physics", "A spinning skater speeds up by pulling their arms in."], ["physics", "Sound travels through air at about 343 metres per second."], ["physics", "A cup of coffee cools faster when you blow across it, because you move the warm, wet air away."], ["physics", "Hot air balloons float because warm air is lighter than the cold air around it."], ["physics", "A pencil line is graphite, layers of carbon so thin they slide off onto the paper."], ["physics", "Your ears pop on a plane because the air pressure outside changes faster than inside your ear."], ["physics", "Stainless steel doesn't rust because a thin layer of chromium oxide seals it."], ["dinosaur", "Stegosaurus was already a fossil for T. rex. More time separates those two than T. rex and you."], ["dinosaur", "Birds are living dinosaurs. A chicken is more closely related to T. rex than a crocodile is."], ["dinosaur", "Many dinosaurs had feathers, including Yutyrannus, a nine-metre relative of T. rex."], ["dinosaur", "Dinosaur means \"terrible lizard\", but dinosaurs weren't lizards at all."], ["dinosaur", "The biggest sauropods were about as long as three city buses parked nose to tail."], ["dinosaur", "The tiny arms of T. rex weren't weak. Each could probably curl around 200 kilograms."], ["dinosaur", "Stegosaurus had a brain roughly the size of a walnut."], ["dinosaur", "T. rex had one of the strongest bites of any land animal ever, estimated at over 35,000 newtons."], ["dinosaur", "The real Velociraptor was about the size of a turkey."], ["dinosaur", "Velociraptor had feathers. The fossils show where they were attached to its arms."], ["dinosaur", "The first dinosaur ever named was Megalosaurus, in 1824."], ["dinosaur", "Dinosaurs lived on every continent, Antarctica included."], ["dinosaur", "The non-bird dinosaurs died out about 66 million years ago, after an asteroid hit near today's Mexico."], ["dinosaur", "The crater that asteroid left, Chicxulub, is about 180 km wide."], ["dinosaur", "Some dinosaurs swallowed stones to help grind their food, just like many birds do today."], ["dinosaur", "T. rex and Triceratops really did live at the same time and in the same place."], ["dinosaur", "Dinosaurs were around for about 165 million years. Humans, so far, for about 300,000."], ["dinosaur", "Spinosaurus was longer than T. rex and probably spent much of its time in water."], ["dinosaur", "Spinosaurus had a paddle-shaped tail for swimming."], ["dinosaur", "Argentinosaurus may have weighed as much as ten elephants."], ["dinosaur", "Brachiosaurus could hold its head about four storeys up."], ["dinosaur", "Some dinosaurs were no bigger than a chicken."], ["dinosaur", "Microraptor had four wings, with long feathers on both its arms and its legs."], ["dinosaur", "Microraptor's feathers had a glossy, crow-like black sheen."], ["dinosaur", "Scientists can work out the colour of some dinosaurs from tiny pigment cells preserved in fossils."], ["dinosaur", "Sinosauropteryx had a ginger-and-white striped tail."], ["dinosaur", "Oviraptor means \"egg thief\". It was named by mistake: the fossil was protecting its own eggs."], ["dinosaur", "Some dinosaurs sat on their nests like birds, with their arms spread over the eggs."], ["dinosaur", "T. rex probably couldn't run much faster than about 20 km/h. A cyclist could get away."], ["dinosaur", "Pterosaurs, the flying reptiles, weren't dinosaurs. They were close cousins."], ["dinosaur", "Plesiosaurs and the other big sea reptiles weren't dinosaurs either."], ["dinosaur", "The largest dinosaur eggs were about the size of a football."], ["dinosaur", "Baby sauropods hatched at a few kilograms and grew into giants of tens of tonnes."], ["dinosaur", "Dinosaurs probably didn't roar like in films. Some may have boomed with their mouths closed, like pigeons coo."], ["dinosaur", "Parasaurolophus could make trumpet-like calls through the hollow crest on its head."], ["dinosaur", "Ankylosaurus swung a bony tail club strong enough to break bones."], ["dinosaur", "Pachycephalosaurus had a domed skull up to 25 cm thick."], ["dinosaur", "Therizinosaurus had claws about a metre long, and probably used them to pull down branches to eat leaves."], ["dinosaur", "T. rex teeth, roots included, could be about the size of a banana."], ["dinosaur", "Dinosaurs replaced lost teeth throughout their lives."], ["dinosaur", "Mamenchisaurus had a neck about 15 metres long, around half its body."], ["dinosaur", "Sue, the most famous T. rex, is about 90% complete."], ["dinosaur", "Fossilised dinosaur poop has a name: coprolite."], ["dinosaur", "The word \"dinosaur\" was coined by Richard Owen in 1842."], ["dinosaur", "Many dinosaurs had hollow, air-filled bones, like birds."], ["dinosaur", "Crocodiles survived the asteroid that wiped out the non-bird dinosaurs."], ["dinosaur", "Some fossils preserve dinosaur skin, scales and all."], ["dinosaur", "Borealopelta, an armoured dinosaur, was preserved so well it looks like a statue, reddish-brown colouring included."], ["dinosaur", "Dinosaurs lived through three periods: the Triassic, the Jurassic and the Cretaceous."], ["animal", "Octopuses have three hearts, and the main one stops beating while they swim."], ["animal", "A group of flamingos is called a flamboyance."], ["animal", "Cows have best friends and get stressed when they're separated."], ["animal", "Wombats produce cube-shaped poop."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["animal", "Crows remember human faces and can hold a grudge for years."], ["animal", "Honeybees tell each other where flowers are by dancing."], ["animal", "Elephants can't jump."], ["animal", "A shrimp's heart is in its head."], ["animal", "Sloths can hold their breath for up to 40 minutes."], ["animal", "Owls can't move their eyes, so they turn their heads up to 270 degrees instead."], ["animal", "Hummingbirds can fly backwards."], ["animal", "Koalas sleep up to 20 hours a day."], ["animal", "A group of owls is called a parliament."], ["animal", "Axolotls can regrow legs, parts of their heart and even parts of their brain."], ["animal", "Tardigrades have survived ten days in open space."], ["animal", "Starfish have no blood. They pump seawater through their bodies instead."], ["animal", "Butterflies taste with their feet."], ["animal", "Gentoo penguins court each other with pebbles."], ["animal", "Rats laugh when they're tickled, at a pitch too high for us to hear."], ["animal", "Dolphins have names: each one uses its own signature whistle."], ["animal", "A blue whale's heart is about the size of a bumper car."], ["animal", "A blue whale's tongue can weigh as much as an elephant."], ["animal", "Giraffes have seven bones in their neck. So do you."], ["animal", "Cats can't taste sweetness."], ["animal", "Every dog's nose print is unique, like a fingerprint."], ["animal", "Some turtles can breathe through their bums."], ["animal", "In seahorses, the male gets pregnant and gives birth."], ["animal", "A mantis shrimp punches about as fast as a bullet leaves a gun."], ["animal", "Flamingos are pink because of what they eat. Born grey, they turn pink on a diet of shrimp and algae."], ["animal", "Squirrels forget where they buried many of their nuts. That's how a lot of trees get planted."], ["animal", "Sharks are older than trees."], ["animal", "Jellyfish have no brain, and have been around for over 500 million years."], ["animal", "Crocodiles can't stick out their tongues."], ["animal", "Goats have rectangular pupils."], ["animal", "Ravens can plan ahead, saving a tool now to use it later."], ["animal", "Bats are the only mammals that can truly fly."], ["animal", "A woodpecker's tongue wraps around the back of its skull."], ["animal", "Polar bears have black skin. Their fur isn't white either: each hair is clear and hollow."], ["animal", "Bumblebees can learn to roll a little ball to a goal for a sugar reward."], ["animal", "Ants don't have lungs. They breathe through tiny holes along their bodies."], ["animal", "Cheetahs can't roar. They purr and chirp."], ["animal", "Horses can't vomit."], ["animal", "An ostrich's eye is bigger than its brain."], ["animal", "Hippos can't swim. They walk or bounce along the riverbed."], ["animal", "Elephants have been seen lingering by the bones of their dead and touching them with their trunks."], ["animal", "Pigeons can find their way home from hundreds of kilometres away."], ["animal", "A snail has thousands of tiny teeth on its tongue."], ["animal", "Male platypuses have venomous spurs on their back legs."], ["animal", "Platypuses glow blue-green under ultraviolet light."], ["life hack", "Dropped something tiny? Pull a sock over the vacuum nozzle and sweep the floor. It catches without swallowing."], ["life hack", "Stripped screw? Press a wide rubber band between the head and the screwdriver for grip."], ["life hack", "Peel ginger with the edge of a teaspoon. It follows the bumps and wastes almost nothing."], ["life hack", "Wrap a damp paper towel around a can in the freezer and it's cold in about 15 minutes."], ["life hack", "Clean a microwave: heat a bowl of water with lemon for three minutes, let it steam, then wipe."], ["life hack", "Stuck jar? Run the lid under hot water for half a minute. The metal expands and lets go."], ["life hack", "Fold a little tab at the end of the tape when you're done. Future you will thank you."], ["life hack", "Stretch a rubber band across an open paint can and wipe your brush on it. The rim stays clean."], ["life hack", "Put a damp tea towel under a cutting board and it stops sliding around."], ["life hack", "Phone nearly dead? Airplane mode lets it charge noticeably faster."], ["life hack", "The two-minute rule: if it takes less than two minutes, do it now instead of writing it down."], ["life hack", "After brushing your teeth, spit but don't rinse. The fluoride keeps working longer."], ["life hack", "A squeeze of lemon on a cut avocado slows it turning brown."], ["life hack", "Rinse rice before cooking. Washing off the surface starch makes it far less sticky."], ["life hack", "Lay a wooden spoon across a pot to keep it from boiling over."], ["life hack", "Freeze leftover herbs in olive oil in an ice cube tray. Ready-made flavour for the pan."], ["life hack", "Keep bananas away from other fruit. They give off a gas that ripens everything around them."], ["life hack", "Want an avocado ripe faster? Put it in a paper bag with a banana."], ["life hack", "Clip binder clips to the edge of your desk to keep cables from falling behind it."], ["life hack", "A spoonful of baking soda in an old sock, left in a shoe overnight, takes the smell away."], ["life hack", "Ring stuck on your finger? A little soap or hand cream helps it slide off."], ["life hack", "Revive stale bread: sprinkle it with water and bake for about 5 minutes at 180 °C."], ["life hack", "Hard-boiled eggs peel more easily if you put them straight into ice water."], ["life hack", "Halve a pile of cherry tomatoes at once: sandwich them between two lids and slice through the gap."], ["life hack", "A slice of bread in the container keeps brown sugar soft."], ["life hack", "Chill a bottle fast in a bucket of ice, water and a handful of salt."], ["life hack", "Frozen grapes cool a drink without watering it down."], ["life hack", "A damp rubber glove collects pet hair from a sofa better than most brushes."], ["life hack", "Closed a browser tab by accident? Ctrl+Shift+T (Cmd+Shift+T on a Mac) brings it back."], ["life hack", "On most phones, holding the space bar turns the keyboard into a trackpad for moving the cursor."], ["life hack", "Take a photo of where you parked."], ["life hack", "Write down tomorrow's three main tasks before you finish today."], ["life hack", "Not sure if a plant needs water? Lift the pot. Light means dry."], ["life hack", "Wrap celery in foil and it stays crisp in the fridge for weeks."], ["life hack", "Fewer tears when cutting onions: chill the onion first and use a sharp knife."], ["life hack", "Defrost food on a metal tray. Metal passes room heat into it much faster than a plate."], ["life hack", "Save a splash of the starchy pasta water. It makes sauces silky."], ["life hack", "Wet phone? Skip the bag of rice. Let it air-dry with the ports facing down."], ["life hack", "Soak a splinter in warm water first and it comes out more easily."], ["life hack", "Fold a fitted sheet by tucking the corners into each other first."], ["life hack", "Sleep comes easier in a cool room, around 18 °C."], ["life hack", "To calm down: breathe in for 4, hold for 7, breathe out for 8."], ["life hack", "A coffee filter cleans screens and glasses without leaving lint."], ["life hack", "A hairdryer softens the glue on old stickers so they peel right off."], ["life hack", "Squeaky door? Rub a pencil tip on the hinge."], ["life hack", "Lost a contact lens or an earring? Hold a torch low to the floor and look for the glint."], ["life hack", "Put your keys and bag by the door the night before."], ["life hack", "Rest your eyes with 20-20-20: every 20 minutes, look 6 metres away for 20 seconds."], ["random", "The dot over a lowercase i is called a tittle."], ["random", "Botanically, bananas are berries and strawberries aren't."], ["random", "Honey basically never spoils. Edible honey has been found in ancient Egyptian tombs."], ["random", "The smell after rain has a name: petrichor."], ["random", "Oxford University is older than the Aztec Empire."], ["random", "Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid."], ["random", "The shortest war in history lasted about 38 minutes: Britain against Zanzibar, 1896."], ["random", "The # symbol is properly called an octothorpe."], ["random", "There's a village in Norway called Hell. It freezes over every winter."], ["random", "The man who designed the Pringles can was buried in one."], ["random", "Scotland's national animal is the unicorn."], ["random", "Bubble wrap was first meant to be textured wallpaper."], ["random", "The plastic tip on a shoelace is called an aglet."], ["random", "Nintendo was founded in 1889 and started out making playing cards."], ["random", "The first computer bug was a real moth, found stuck in a Harvard computer in 1947."], ["random", "Solitaire came with Windows partly to teach people how to drag and drop with a mouse."], ["random", "Spider Solitaire first came to Windows in 1998, in the Plus! 98 pack."], ["random", "In most decks, the king of hearts is the only king without a moustache."], ["random", "There are more ways to shuffle a 52-card deck than there are atoms on Earth."], ["random", "A well-shuffled deck is almost certainly in an order no deck has ever been in before."], ["random", "Ketchup was sold as a medicine in the 1830s."], ["random", "Orange carrots only became common in the 1600s. Before that, most were purple or yellow."], ["random", "Peanuts aren't nuts. They're legumes, like peas."], ["random", "When dinosaurs were around, a day on Earth lasted only about 23 and a half hours."], ["random", "The Eiffel Tower was meant to stand for only 20 years."], ["random", "About 60% of human genes have a recognisable counterpart in bananas."], ["random", "Lego makes more tyres than any car tyre company. Tiny ones."], ["random", "In Switzerland, it's illegal to keep just one guinea pig. They need company."], ["random", "A group of crows is called a murder."], ["random", "Your stomach gets a new lining every few days, so it doesn't digest itself."], ["random", "Humans glow very faintly, too weakly for our eyes to see."], ["random", "You can't hum while holding your nose shut. Go on, try."], ["random", "Most people can't lick their own elbow. You just tried, didn't you?"], ["random", "Tomatoes were once feared as poisonous in parts of Europe."], ["random", "Finland has around three million saunas for five and a half million people."], ["random", "The Great Wall of China can't be seen from space with the naked eye."], ["random", "Q is the only letter that doesn't appear in any US state name."], ["random", "Mount Everest grows about 4 mm taller every year."], ["random", "One of the oldest known recipes is for beer, from ancient Mesopotamia."], ["random", "The & sign was once taught as the 27th letter of the English alphabet."], ["random", "Sudoku got its name in Japan, but the modern puzzle was invented in the USA as Number Place."], ["random", "The longest known case of hiccups lasted 68 years."], ["random", "A jiffy is a real unit of time. In computing it's often one hundredth of a second."], ["random", "Vending machines once sold holy water in ancient Egypt, around 2,000 years ago."], ["random", "Scrabble's inventor worked out the letter scores by counting letters on the front page of a newspaper."], ["random", "The inventor of the frisbee was turned into a frisbee after he died. Part of his ashes, anyway."], ["fun", "You're about a centimetre taller in the morning than at night."], ["fun", "Your heart beats around 100,000 times a day."], ["fun", "Fingernails grow a little faster on your dominant hand."], ["fun", "Humans are the only animals known to blush."], ["fun", "Your eyes can tell apart around a million colours."], ["fun", "Your brain uses about a fifth of your body's energy."], ["fun", "You can't tickle yourself, because your brain sees it coming."], ["fun", "Babies are born with about 300 bones. Adults have 206."], ["fun", "Smells bring back memories more strongly than any other sense."], ["fun", "The word \"nerd\" first appeared in a Dr. Seuss book in 1950."], ["fun", "\"Goodbye\" started out as \"God be with ye\"."], ["fun", "The word \"robot\" comes from Czech: Karel Čapek used it in his 1920 play R.U.R."], ["fun", "\"Strč prst skrz krk\" is a perfectly normal Czech sentence without a single vowel. It means \"stick a finger through your throat\"."], ["fun", "In Czech, the @ sign is called zavináč, a rolled pickled herring."], ["fun", "The QWERTY layout was designed partly to stop old typewriter keys from jamming."], ["fun", "The first YouTube video, from 2005, is 19 seconds of a guy at the zoo talking about elephants."], ["fun", "The first text message, sent in 1992, said \"Merry Christmas\"."], ["fun", "Email is older than the World Wide Web."], ["fun", "Beethoven kept composing after he'd gone almost completely deaf."], ["fun", "A violin is made of around 70 separate pieces of wood."], ["fun", "For most of its history, chocolate was a drink, not a bar."], ["fun", "A pineapple takes about two years to grow."], ["fun", "Cashews grow out of the bottom of a fruit called a cashew apple."], ["fun", "A strawberry carries around 200 seeds on the outside."], ["fun", "Potatoes were the first vegetable grown in space, in 1995."], ["fun", "Popcorn pops because the water inside each kernel turns to steam."], ["fun", "Napoleon wasn't short. He was about average height for his time."], ["fun", "Vikings didn't wear horned helmets."], ["fun", "The Great Pyramid was the tallest building on Earth for about 3,800 years."], ["fun", "Paper money was first used in China over a thousand years ago."], ["fun", "Olympic gold medals are mostly silver, with a gold coating."], ["fun", "A marathon is 42.195 km because of the route of the 1908 London Olympics."], ["fun", "People solve tricky puzzles better after a night's sleep."], ["fun", "Trying to remember something beats rereading it. Close the book and test yourself."], ["fun", "A Stanford study found people came up with about 60% more creative ideas while walking than sitting."], ["fun", "The Statue of Liberty was copper-coloured at first. It turned green over about 30 years."], ["fun", "Venice stands on millions of wooden piles driven into the mud."], ["fun", "The Hawaiian alphabet has just 13 letters."], ["fun", "\"Go.\" is a complete English sentence."], ["fun", "Pilsner, the world's most common style of beer, was first brewed in Plzeň in 1842."], ["fun", "The sugar cube was invented in 1843 in Dačice, in Czechia."], ["fun", "Contact lenses as we know them were invented by Czech chemist Otto Wichterle, partly on a kids' building set."], ["fun", "Prague's astronomical clock has been ticking since 1410."], ["fun", "The first public cinema screening, by the Lumière brothers in 1895, lasted about 20 minutes."]], "brackets": [{"upTo": 5, "items": ["drunk a big glass of water and opened a window", "done a proper full-body stretch"]}, {"upTo": 10, "items": ["made a real pot of tea, not just a bag in a cup", "tidied one drawer for good", "called your grandma", "washed up after dinner"]}, {"upTo": 15, "items": ["cooked a decent omelette", "written a postcard to someone who'd never expect one", "folded all the laundry", "meditated without checking the time"]}, {"upTo": 20, "items": ["walked about 1.5 km", "read a long magazine article", "done a short yoga session", "cleaned the bathroom sink and mirror"]}, {"upTo": 25, "items": ["cooked pasta with a sauce from scratch", "walked to a café and back", "learned the first verse of a song"]}, {"upTo": 30, "items": ["done one focused Pomodoro on something that matters", "gone for a slow 3 km jog", "read a whole chapter", "repotted a plant that badly needed it", "done a full yoga class", "ironed a week of shirts", "fixed that thing you keep stepping around", "gone for a run around the park"]}, {"upTo": 40, "items": ["cooked dinner for someone else", "walked 3 km somewhere you've never been", "sorted out one piece of life admin you've been dodging", "baked a batch of cookies", "had a long call with your mum or dad", "gone for a swim", "written a page of a diary", "cleaned the whole kitchen"]}, {"upTo": 50, "items": ["baked a loaf of banana bread (it can finish without you)", "watched a good documentary and learned something", "met a friend for a coffee", "learned three chords on a guitar", "planted herbs on the windowsill", "walked to a nice view and back", "visited a small gallery or museum"]}, {"upTo": 60, "items": ["read a short book of poetry, cover to cover", "taken a long bath with a book and no phone", "cooked a proper curry from scratch", "gone for a long walk with a friend", "started a new book and got properly into it"]}, {"upTo": 9999, "items": ["slept. Honestly, sleep would have been great.", "made bread from scratch", "cleaned the whole flat", "watched the sunset from somewhere high", "built something with your hands"]}], "advice": ["Our honest advice: stop here. Unless this is making you happy, or you're {exception}."], "exceptions": ["stuck at an airport gate", "in a queue at a government office", "on a long train ride with no signal", "on hold with customer support", "waiting for a bus that's running late", "on the toilet (we're not judging)", "waiting for the pasta water to boil"], "breakButtons": ["Live life", "Move more rectangles"], "stuck": {"title": "No moves left that could change anything.", "body": "It's not you. Some cards stay face down until it's too late, so even perfect play can't win every game. In theory, over 99% of deals are winnable. But (un)fortunately, you're not a statistic.", "buttons": ["Deal a new one", "Stare at it", "Live life"]}};
+// Fixed shuffles, so every fact and every jab comes round once before anything repeats.
+const shuffled = (n, seed) => {
+  const r = mulberry(seed), a = Array.from({length: n}, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const FACT_ORDER = shuffled(COPY.facts.length, 1066), JAB_ORDER = shuffled(COPY.jabs.length, 2001);
+const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+const factIntro = cat => fill(COPY.intro[0], {category: cat}).replace('life hack fact', 'life hack').replace(/\ba ([aeiou])/i, 'an $1');
+const WORDS = {3:'Three', 6:'Six', 9:'Nine', 12:'Twelve', 15:'Fifteen', 18:'Eighteen'};
+const mins = ms => Math.max(1, Math.round(ms / 60000));
+const fmtMins = ms => { const m = mins(ms); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+const pages = ms => Math.max(1, Math.round(mins(ms) / 1.5));          // ~1.5 min per page
+const VIBE = 'In about that much time I vibecoded the first version of this app and played two test rounds.';
+function noteGameEnd(ms, won){
+  const now = Date.now();
+  if (!stats.sess || now - stats.sess.last > 45 * 60e3) stats.sess = {count: 0, wins: 0, last: now, due: false, ms: 0};
+  stats.sess.count++; stats.sess.last = now; stats.sess.ms = (stats.sess.ms || 0) + ms;
+  if (won) stats.sess.wins = (stats.sess.wins || 0) + 1;
+  stats.totalMs = (stats.totalMs || 0) + ms;
+  stats.log = (stats.log || []).concat([{t: now, won: !!won, ms: Math.round(ms), moves: S.moves}]).slice(-60);
+  if (won && stats.sess.wins % 3 === 0) stats.sess.due = true;
+  saveStats();
+}
+function newGameFlow(){
+  closeWin();
+  if (S.counted && !S.won) { stats.streak = 0; S.counted = false; noteGameEnd(S.elapsed, false); }
+  if (stats.sess && stats.sess.due) { stats.sess.due = false; saveStats(); breakScreen(); return; }
+  startNew();
+}
+function breakScreen(){
+  const n = stats.sess.wins, ms = stats.sess.ms || 0, m = mins(ms);
+  stats.breaks = (stats.breaks || 0) + 1; saveStats();
+  const k = stats.breaks - 1;
+  // Anything that fits into the time spent counts, not just one bracket; tiny things are left out of long
+  // sessions. The vibecoding line always comes first, then joins the rest. Nothing repeats until all were shown.
+  const top = (COPY.brackets.find(b => m <= b.upTo) || COPY.brackets[COPY.brackets.length - 1]).upTo;
+  const lines = [VIBE].concat(...COPY.brackets.filter(b => b.upTo <= top && b.upTo >= Math.min(top, m / 4)).flatMap(b => b.items)
+    .map(it => `In that time you could have ${it}${/[.!?]$/.test(it) ? '' : '.'}`));
+  let seen = (stats.seenLines || []).filter(t => lines.includes(t));
+  let pool = k === 0 ? [VIBE] : lines.filter(t => !seen.includes(t));
+  if (!pool.length) { seen = []; pool = lines; }
+  const line = pool[Math.floor(Math.random() * pool.length)];
+  stats.seenLines = seen.concat(line).slice(-80); saveStats();
+  const advice = fill(COPY.advice[0], {exception: COPY.exceptions[k % COPY.exceptions.length]});
+  const big = m >= 60 ? `${Math.floor(m / 60)}<small>h</small> ${m % 60}<small>min</small>` : `${m}<small>min</small>`;
+  const w = document.createElement('div'); w.id = 'break'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  w.innerHTML = `<div class="bk"><span class="eyebrow">${WORDS[n] || n} wins in one sitting</span>
+    <b class="mins">${big}</b><p class="lead">spent moving cardboard rectangles around.</p>
+    <p class="conv">${line}</p>
+    <p class="adv">${advice}</p>
+    <button class="btn bk-go" id="kBreak" type="button">${COPY.breakButtons[0]}</button>
+    <button class="bk-more" id="kMore" type="button">${COPY.breakButtons[1]}</button></div>`;
+  app.appendChild(w);
+  w.querySelector('#kBreak').focus();
+  w.querySelector('#kBreak').onclick = () => { w.remove(); goodbye(); };
+  w.querySelector('#kMore').onclick = () => { w.remove(); breathe(); };
+}
+
+/* ---------------- win screen, goodbye, stuck ---------------- */
+let peekTimer = 0;
+function closeWin(){ clearInterval(peekTimer); const w = $('#winx'); if (w) w.remove(); }
+function showWin(){
+  closeWin();
+  const n = S.quote || 0, m = mins(S.elapsed);
+  const [cat, fact] = COPY.facts[S.fact ?? FACT_ORDER[n % FACT_ORDER.length]];
+  const [head, ...rest] = fill(COPY.congrats[n % COPY.congrats.length], {min: m}).split(/(?<=\.) /);
+  const conv = fill(COPY.convert[n % COPY.convert.length], {km: (m / 12).toFixed(1), pages: Math.max(1, Math.round(m / 1.5)), shirts: m * 6});
+  const w = document.createElement('div'); w.id = 'winx'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  const num = 2 + rnd(9), face = ['J', 'Q', 'K'][rnd(3)], libN = (stats.lib || []).length;
+  w.innerHTML = `<div class="wx">
+    <div><p class="wx-b" style="margin-top:0"><b>${head}</b> ${rest.join(' ')}</p><p class="wx-c">${conv}</p></div>
+    <p class="wx-j">${COPY.jabs[JAB_ORDER[n % JAB_ORDER.length]]}</p>
+    <div><p class="wx-fi">${factIntro(cat)}</p><p class="wx-ft">${fact}</p>
+      <div class="wx-bt"><button class="btn hot" id="kAgain" type="button">${COPY.winButtons[0]}</button><button class="btn" id="kReal" type="button">${COPY.winButtons[1]}</button></div>
+      ${libN ? `<button class="wx-lib" id="kLib" type="button">No. ${libN} in your symbols</button>` : ''}</div></div>
+    <div class="wx-cards" aria-hidden="true"><div class="pk bk"></div>
+      <div class="pk nu"><b>${num}</b><svg viewBox="0 0 24 24"><use href="#sp"/></svg></div>
+      <div class="pk fc"><b>${face}</b><i>${face}</i></div></div>`;
+  app.appendChild(w);
+  w.querySelector('#kAgain').onclick = newGameFlow;
+  w.querySelector('#kReal').onclick = goodbye;
+  const lib = w.querySelector('#kLib'); if (lib) lib.onclick = showLibrary;
+  // now and then the face cards quietly change value
+  if (!reduced) peekTimer = setInterval(() => {
+    const nu = w.querySelector('.pk.nu b'), fc = w.querySelectorAll('.pk.fc b, .pk.fc i');
+    [nu, ...fc].forEach(e => e.classList.add('swap'));
+    setTimeout(() => {
+      nu.textContent = 2 + rnd(9);
+      const f = ['J', 'Q', 'K'][rnd(3)]; fc.forEach(e => e.textContent = f);
+      [nu, ...fc].forEach(e => e.classList.remove('swap'));
+    }, 320);
+  }, 7000);
+}
+// A short, unskippable pause before playing on: one guided breath, two quiet ones, then a choice.
+function breathe(){
+  const w = document.createElement('div'); w.id = 'breathe'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  const inner = LOOK.parts.map(partSvg).join('');
+  w.innerHTML = `<p class="bt-step bt-intro">OK. But at least stop for a moment and take a few deep breaths.</p>
+    <div class="bt-step bt-symwrap"><svg class="bt-sym" viewBox="0 0 24 24" aria-hidden="true">${LOOK.tilt ? `<g transform="rotate(${LOOK.tilt} 12 12)">${inner}</g>` : inner}</svg></div>
+    <p class="bt-word" aria-live="polite"></p>
+    <div class="bt-cap"><span>Four more, on your own.</span><div class="dots"><i class="done"></i><i></i><i></i><i></i><i></i></div></div>`;
+  app.appendChild(w);
+  const $w = q => w.querySelector(q), word = $w('.bt-word'), at = (ms, f) => setTimeout(f, ms);
+  const say = t => { word.classList.remove('on'); at(300, () => { word.textContent = t; word.classList.add('on'); }); };
+  requestAnimationFrame(() => $w('.bt-intro').classList.add('on'));
+  at(3200, () => $w('.bt-intro').classList.remove('on'));
+  at(3900, () => $w('.bt-symwrap').classList.add('on'));
+  // five breaths of 7 s: 3 s in, 4 s out
+  const B = 7000, start = 4700, dots = () => w.querySelectorAll('.dots i');
+  at(start, () => { $w('.bt-sym').classList.add('go'); say('Breathe in'); });
+  at(start + 3000, () => say('Breathe out'));
+  at(start + B - 300, () => { word.classList.remove('on'); $w('.bt-cap').classList.add('on'); });
+  for (let k = 2; k <= 5; k++) at(start + k * B, () => dots()[k - 1].classList.add('done'));
+  at(start + 5 * B + 100, () => { $w('.bt-cap').classList.remove('on'); $w('.bt-symwrap').classList.remove('on'); });
+  at(start + 5 * B + 900, () => {
+    w.innerHTML = `<div class="bt-end"><h2>Now you can play, if you want.</h2>
+      <button class="btn hot" id="kPlay" type="button">Yes, finally.</button>
+      <button class="btn" id="kElse" type="button">I think I'll do something else.</button></div>`;
+    w.querySelector('#kPlay').onclick = () => { w.remove(); startNew(); };
+    w.querySelector('#kElse').onclick = () => { w.remove(); goodbye(); };
+  });
+}
+function goodbye(){
+  closeWin();
+  const w = document.createElement('div'); w.id = 'winx'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  w.innerHTML = `<div class="wx bye"><p class="wx-h">Good call.</p><p class="wx-b">The cards will be right here whenever you need them. Go do something nice.</p>
+    <div class="wx-bt"><button class="btn" id="kAgain" type="button">Deal a new game</button></div></div>`;
+  app.appendChild(w);
+  w.querySelector('#kAgain').onclick = newGameFlow;
+}
+// No move left that could change anything, and nothing to deal.
+// Is any real progress still reachable? Progress = finishing King to Ace, turning a card over, or freeing a
+// greyed-out card. Moves that only make a run longer don't count, but they are followed in case they lead somewhere.
+function canProgress(){
+  const runStart = c => { let i = c.length - 1; while (i > 0 && c[i - 1] && c[i - 1] === c[i] + 1) i--; return i; };
+  const done13 = c => { const n = c.length; if (n < 13 || c[n - 13] !== 13) return false; for (let k = n - 12; k < n; k++) if (c[k] !== c[k - 1] - 1) return false; return true; };
+  const queue = [S.cols.map(c => c.map(x => x.up ? rank(x.id) : 0))], seen = new Set();   // 0 = face down
+  for (let nodes = 0; queue.length; nodes++) {
+    if (nodes > 4000) return true;                       // too many paths to be sure: don't call it
+    const cs = queue.shift(), key = cs.map(c => c.join('.')).sort().join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (cs.some(done13)) return true;
+    for (let s = 0; s < 10; s++) {
+      const col = cs[s];
+      if (!col.length || !col[col.length - 1]) continue;
+      const st = runStart(col);
+      for (let k = st; k < col.length; k++) for (let d = 0; d < 10; d++) {
+        const dst = cs[d];
+        if (d === s || (dst.length && dst[dst.length - 1] !== col[k] + 1)) continue;
+        if (k === st && st > 0) return true;               // the whole run moves and uncovers the card under it
+        if (!dst.length && k === 0) continue;              // whole column into an empty one: nothing changes
+        const n = cs.map(c => c.slice());
+        n[d].push(...n[s].splice(k));
+        queue.push(n);
+      }
+    }
+  }
+  return false;
+}
+function checkStuck(){
+  if (S.won || S.stock.length || S.stuckSeen || $('#scrim')) return;
+  if (canProgress()) return;
+  S.stuckSeen = true;
+  const b = COPY.stuck.buttons;
+  sheet(`<h2>${COPY.stuck.title}</h2><p>${COPY.stuck.body}</p>
+    <div class="row" style="margin-bottom:8px"><button class="btn primary" id="kStNew" type="button">${b[0]}</button></div>
+    <div class="row"><button class="btn" id="kStStare" type="button">${b[1]}</button><button class="btn" id="kStLive" type="button">${b[2]}</button></div>`,
+    s => {
+      s.querySelector('#kStNew').onclick = () => { closeSheet(); newGameFlow(); };
+      s.querySelector('#kStStare').onclick = closeSheet;
+      s.querySelector('#kStLive').onclick = () => { closeSheet(); goodbye(); };
+    });
+}
+
+function resetWinVisuals(){
+  closeWin();
+  deck.classList.remove('spin', 'won'); deck.style.transformOrigin = '';
+  els.forEach(e => { e.style.transition = ''; e.firstChild.style.transition = ''; });
+  busy = false;
+}
+function startNew(){
+  resetWinVisuals(); clearHint(); clearSel(); clearTimeout(settleTimer); settleTimer = 0;
+  clearTimeout(autoTimer); autoTimer = 0;
+  S = newState({seed: pickSeed(LOOK)}); history = [];
+  applyLook(S.look.seed);
+  // everything starts stacked on the stock, then deals out
+  for (let id = 0; id < 104; id++) {
+    const el = els[id]; el.classList.add('instant'); el.classList.remove('up');
+    el.style.transform = `translate3d(${stockX()}px,${M.topY}px,0)`; el.style.zIndex = 10;
+  }
+  void deck.offsetWidth; els.forEach(e => e.classList.remove('instant'));
+  const delay = new Map(), fly = new Set();
+  let k = 0;
+  for (let row = 0; row < 6; row++) for (let c = 0; c < 10; c++) {
+    const card = S.cols[c][row]; if (!card) continue;
+    delay.set(card.id, k++ * 16); fly.add(card.id);
+  }
+  render({delay, fly});
+  save();
+}
+
+function win(quiet){
+  S.won = true; busy = true;
+  stats.won++; stats.streak++; stats.best = Math.max(stats.best, stats.streak);
+  if (stats.bestTime == null || S.elapsed < stats.bestTime) stats.bestTime = S.elapsed;
+  if (stats.bestMoves == null || S.moves < stats.bestMoves) stats.bestMoves = S.moves;
+  S.quote = stats.quote++;
+  S.fact = FACT_ORDER[S.quote % FACT_ORDER.length];
+  stats.lib = (stats.lib || []).concat([{s: lookSeed(S.look), t: Date.now(), ms: Math.round(S.elapsed), mv: S.moves, f: S.fact}]).slice(-500);
+  noteGameEnd(S.elapsed, true); save(); hud();
+  setTimeout(bloom, quiet ? 0 : 520);
+}
+
+function bloom(){
+  // all 104 cards open into a sunflower: aces at the heart, kings on the rim
+  const ids = S.done.flat().sort((a, b) => rank(a) - rank(b) || a - b);
+  const cx = M.W / 2, cy = Math.min(M.H * .4, M.H - 240);
+  let R = Math.min(M.W * .44, cy - 12, M.H * .38);
+  let scale = Math.max(.5, Math.min(1.25, R / Math.sqrt(ids.length) * 1.9 / M.cw));
+  R -= M.ch * scale * .45;   // keep the outer petals inside the table
+  const step = R / Math.sqrt(ids.length);
+  ids.forEach((id, i) => {
+    const a = i * 2.399963, r = step * Math.sqrt(i + .6);
+    const x = cx + r * Math.cos(a) - M.cw / 2, y = cy + r * Math.sin(a) - M.ch / 2;
+    const el = els[id];
+    el.style.transition = reduced ? 'none' : `transform 1.15s cubic-bezier(.2,.8,.2,1) ${i * 13}ms`;
+    el.style.zIndex = 400 - i;
+    el.style.transform = `translate3d(${x}px,${y}px,0) rotate(${a * 180 / Math.PI + 90}deg) scale(${scale})`;
+  });
+  deck.style.transformOrigin = `${cx}px ${cy}px`;
+  deck.classList.add('won');
+  if (!$('#winx')) setTimeout(() => { if (S.won && !$('#winx')) showWin(); }, reduced ? 0 : 1700);
+}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  document.documentElement.classList.toggle('large', settings.large);
+  buildCards();
+  measure();
+  const saved = store.get(KEY_GAME);
+  if (saved && saved.S && saved.S.cols && !saved.S.won) {
+    S = saved.S; history = saved.history || []; gameT = saved.t || 1;
+    applyLook(lookSeed(S.look));
+    render({instant: true});
+  } else {
+    S = newState({seed: 7}); applyLook(7); render({instant: true});
+    startNew();
+    gameT = 0;
+  }
+  initCloud();
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch {}
+  let rt = 0;
+  new ResizeObserver(() => {
+    cancelAnimationFrame(rt);
+    rt = requestAnimationFrame(() => { measure(); if (S.won) { render({instant:true}); bloomInstant(); } else render({instant: true}); });
+  }).observe(table);
+}
+function bloomInstant(){
+  els.forEach(e => e.classList.add('instant'));
+  bloom();
+  void deck.offsetWidth; els.forEach(e => e.classList.remove('instant'));
+}
+boot();
+})();
+</script>

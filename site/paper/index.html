@@ -1,0 +1,200 @@
+<meta charset="utf-8">
+<title>Paper Arcade Manifesto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* One long sheet of paper: a loud headline, the idea in plain words, then three games you can open right here. */
+:root{
+  --paper:#F2F0EC; --deep:#E5E2DC; --ink:#1E1E1E; --muted:#7A776F; --card:#FFFFFF;
+  --hot:#FF4F00; --blue:#002FA7; --green:#0B6E4F; --violet:#5B3FD1; --red:#D7263D;
+  --font:'Bricolage Grotesque',ui-rounded,system-ui,-apple-system,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:light;
+}
+html{box-sizing:border-box;-webkit-text-size-adjust:100%}*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);padding-inline:20px}
+.wrap{max-width:980px;margin:0 auto}
+a{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
+
+.top{display:flex;justify-content:space-between;align-items:center;padding-block:18px 0;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hero{padding-block:clamp(44px,10vw,110px) clamp(36px,7vw,80px)}
+.hero h1{margin:0;font-size:clamp(52px,12.5vw,148px);line-height:.88;letter-spacing:-.055em;font-weight:800;font-variation-settings:'opsz' 96;text-wrap:balance}
+.hero h1 .stop{color:var(--hot)}
+.mark{display:inline-block;width:.62em;height:.62em;vertical-align:baseline;margin-left:.04em}
+.mark svg{width:100%;height:100%;overflow:visible;animation:pop .5s cubic-bezier(.2,.85,.25,1.3)}
+@keyframes pop{from{transform:scale(.5) rotate(-30deg);opacity:.2}}
+.hero p{margin:28px 0 0;font-size:clamp(19px,2.6vw,24px);line-height:1.38;max-width:34ch;text-wrap:pretty}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.facts span{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px rgba(30,30,30,.08)}
+
+.why{display:grid;grid-template-columns:1fr;gap:26px;padding-block:44px;border-top:1.5px solid var(--ink)}
+@media (min-width:760px){.why{grid-template-columns:220px 1fr}}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.why h2,.games h2{margin:0;font-size:clamp(28px,4.4vw,44px);line-height:1;letter-spacing:-.035em;text-wrap:balance}
+.why p{margin:16px 0 0;font-size:18px;line-height:1.5;max-width:60ch;text-wrap:pretty}
+
+.nudges{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding-block:8px 52px}
+.nudge{border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px;min-height:220px;min-width:0}
+.nudge .label{color:inherit;opacity:.75}
+.nudge b{font-size:24px;line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+.nudge small{font-size:14px;line-height:1.4;opacity:.8;margin-top:auto}
+.n1{background:var(--card)}
+.n2{background:var(--hot)}
+.n2 .big{font-size:76px;font-weight:800;letter-spacing:-.05em;line-height:.85}
+.n2 .big i{font-style:normal;font-size:26px;letter-spacing:0}
+.n3{background:var(--ink);color:#fff}
+.n3 .big{font-size:76px;font-weight:800;letter-spacing:-.05em;line-height:.85;font-variant-numeric:tabular-nums}
+
+.games{padding-block:44px 30px;border-top:1.5px solid var(--ink)}
+.games header{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.games header p{margin:0;color:var(--muted);font-size:16px;max-width:36ch}
+.list{display:grid;grid-template-columns:1fr;gap:16px}
+@media (min-width:860px){.list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.game{background:var(--card);border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:14px;box-shadow:0 0 0 1px rgba(30,30,30,.07);min-width:0}
+.art{aspect-ratio:4/3;border-radius:16px;background:var(--paper);overflow:hidden}
+.art svg{width:100%;height:100%;display:block}
+.game h3{margin:0 4px;font-size:26px;letter-spacing:-.03em;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.game h3 span{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--muted);font-weight:500}
+.game p{margin:0 4px;font-size:16px;line-height:1.45;color:#3d3b37;text-wrap:pretty}
+.game ul{margin:0 4px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14px;color:#3d3b37}
+.game li{display:flex;gap:8px}
+.game li::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;margin-top:7px;background:var(--c,var(--ink))}
+.play{margin-top:auto;height:52px;border-radius:16px;background:var(--ink);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
+.play svg{width:14px;height:14px}
+
+footer{padding-block:34px 60px;border-top:1.5px solid var(--ink);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
+footer b{color:var(--ink);font-weight:600}
+
+/* the player: a game opens on top of the page and closes back to it */
+.player{position:fixed;inset:0;z-index:20;background:var(--paper);display:flex;flex-direction:column}
+.player[hidden]{display:none}
+.player .bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid rgba(30,30,30,.1)}
+.player .bar b{font-size:16px;flex:1}
+.player .bar button{height:36px;padding:0 14px;border-radius:10px;background:var(--deep);font-weight:600;font-size:14px}
+.player iframe{flex:1;width:100%;max-width:560px;margin:0 auto;border:0;display:block;background:var(--paper)}
+.player.wide iframe{max-width:980px}
+@media (prefers-reduced-motion:reduce){.mark svg{animation:none}}
+</style>
+
+<div class="wrap">
+  <div class="top"><span>Paper Arcade</span><span>Free · no ads · 3 games</span></div>
+
+  <section class="hero">
+    <h1>Games that want you to <span class="stop">stop</span><span class="mark" id="mark" aria-hidden="true"></span></h1>
+    <p>Solitaire, a space shooter and falling blocks. The little games people lose whole evenings to, rebuilt clean, free, and honest about your time.</p>
+    <div class="facts"><span>Free forever</span><span>No ads</span><span>No accounts</span><span>No personal data collected</span></div>
+  </section>
+
+  <section class="why">
+    <span class="label">The idea</span>
+    <div>
+      <h2>The same games, minus everything built to keep you there.</h2>
+      <p>The small games on our phones are rarely free. You pay with an ad after every round, with streaks that guilt you back, with timers and nudges to buy one more life. They are designed so you can't stop.</p>
+      <p>These are the same games without any of that. They play well and they look good. And every so often they do something no other game does: they remind you there is a life outside the screen. A fact you didn't know, a gentle nudge, a twenty-second break for your eyes. Then they let you decide.</p>
+    </div>
+  </section>
+
+  <section class="nudges" aria-label="How the games nudge you">
+    <div class="nudge n1"><span class="label">After a win</span><b>That game was long enough to call your mum. Just saying.</b><small>Every win ends with a nudge and a fact. Spider has a hundred nudges and over three hundred facts.</small></div>
+    <div class="nudge n2"><span class="label">Three wins in one sitting</span><div class="big">52<i> min</i></div><b>In that time you could have met a friend for a coffee.</b><small>Then an honest piece of advice: stop here.</small></div>
+    <div class="nudge n3"><span class="label">Every fifteen waves</span><div class="big" id="count">20</div><b>Look far away.</b><small>A short, unskippable break for your eyes or your back, with a fact while you wait.</small></div>
+  </section>
+
+  <section class="games" id="games">
+    <header><h2>Play them here.</h2><p>Each one opens on this page. Your progress stays in this browser.</p></header>
+    <div class="list">
+      <article class="game">
+        <div class="art"><svg viewBox="0 0 200 150" aria-hidden="true">
+          <g fill="#fff" stroke="rgba(30,30,30,.12)"><rect x="34" y="26" width="42" height="60" rx="5"/><rect x="80" y="36" width="42" height="60" rx="5"/><rect x="126" y="46" width="42" height="60" rx="5"/></g>
+          <g fill="#002FA7" font-family="Bricolage Grotesque, sans-serif" font-weight="600" font-size="15"><text x="40" y="43">K</text><text x="86" y="53">Q</text><text x="132" y="63">J</text></g>
+          <g fill="#002FA7" opacity=".55"><circle cx="62" cy="72" r="9"/><circle cx="108" cy="82" r="9"/><circle cx="154" cy="92" r="9"/></g>
+        </svg></div>
+        <h3>Spider Solitaire <span>one suit</span></h3>
+        <p>Calm, one-suit Spider with a brand-new generated symbol on every deal.</p>
+        <ul><li style="--c:var(--blue)">A nudge and a fact after every win</li><li style="--c:var(--hot)">After three wins: time spent, and a breathing break</li><li style="--c:var(--green)">Hint, undo and a library of symbols you have won</li></ul>
+        <button class="play" type="button" data-game="spider" data-name="Spider Solitaire"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 L12 7 L3 12.5Z" fill="currentColor"/></svg>Play Spider</button>
+      </article>
+      <article class="game">
+        <div class="art"><svg viewBox="0 0 200 150" aria-hidden="true">
+          <circle cx="60" cy="34" r="11" fill="#002FA7"/><rect x="124" y="22" width="22" height="22" fill="#FF4F00"/><path d="M92 58 l12 0 l-6 11z" fill="#D7263D"/>
+          <g fill="#1E1E1E"><rect x="98" y="80" width="4" height="11" rx="2"/><rect x="98" y="62" width="4" height="11" rx="2" opacity=".5"/></g>
+          <g opacity=".75"><path d="M104 98 l17 32 l-17 -8 l-17 8z" fill="#FF4F00"/><path d="M97 99 l17 32 l-17 -8 l-17 8z" fill="#002FA7"/></g>
+          <path d="M100 96 l17 32 l-17 -8 l-17 8z" fill="#1E1E1E"/><circle cx="100" cy="114" r="3.5" fill="#FF4F00"/>
+        </svg></div>
+        <h3>Ink Raid <span>shooter</span></h3>
+        <p>Fly through waves of falling shapes, collect ink, pick upgrades and face bosses built from blocks.</p>
+        <ul><li style="--c:var(--hot)">Shapes merge into bigger ones, bosses every fifth wave</li><li style="--c:var(--violet)">Your ship grows and gains print layers as you upgrade</li><li style="--c:var(--blue)">A card every 3 waves, a 20-second break every 15</li></ul>
+        <button class="play" type="button" data-game="raid" data-name="Ink Raid"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 L12 7 L3 12.5Z" fill="currentColor"/></svg>Play Ink Raid</button>
+      </article>
+      <article class="game">
+        <div class="art"><svg viewBox="0 0 200 150" aria-hidden="true">
+          <g stroke="#F2F0EC" stroke-width="2">
+            <rect x="72" y="14" width="18" height="18" fill="#5B3FD1"/><rect x="90" y="14" width="18" height="18" fill="#5B3FD1"/><rect x="108" y="14" width="18" height="18" fill="#5B3FD1"/><rect x="90" y="-4" width="18" height="18" fill="#5B3FD1"/>
+            <rect x="36" y="114" width="18" height="18" fill="#002FA7"/><rect x="54" y="114" width="18" height="18" fill="#002FA7"/><rect x="72" y="114" width="18" height="18" fill="#0B6E4F"/><rect x="90" y="114" width="18" height="18" fill="#FF4F00"/><rect x="108" y="114" width="18" height="18" fill="#FF4F00"/><rect x="126" y="114" width="18" height="18" fill="#D7263D"/><rect x="144" y="114" width="18" height="18" fill="#1E1E1E"/>
+            <rect x="36" y="132" width="18" height="18" fill="#F2A900"/><rect x="54" y="132" width="18" height="18" fill="#F2A900"/><rect x="72" y="132" width="18" height="18" fill="#0B6E4F"/><rect x="90" y="132" width="18" height="18" fill="#0B6E4F"/><rect x="108" y="132" width="18" height="18" fill="#1E1E1E"/><rect x="126" y="132" width="18" height="18" fill="#D7263D"/><rect x="144" y="132" width="18" height="18" fill="#002FA7"/>
+            <rect x="126" y="96" width="18" height="18" fill="#FF4F00"/><rect x="144" y="96" width="18" height="18" fill="#D7263D"/>
+          </g>
+        </svg></div>
+        <h3>Blocks <span>falling blocks</span></h3>
+        <p>The classic, full width on your phone. Drag to move, tap to turn, flick to drop.</p>
+        <ul><li style="--c:var(--green)">Each piece has its own mark, readable without colour</li><li style="--c:var(--red)">Hold, a ghost piece and the next piece</li><li style="--c:var(--hot)">A pause with a fact every hundred pieces</li></ul>
+        <button class="play" type="button" data-game="blocks" data-name="Blocks"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5 L12 7 L3 12.5Z" fill="currentColor"/></svg>Play Blocks</button>
+      </article>
+    </div>
+  </section>
+
+  <footer><span><b>Paper Arcade.</b> Made by Kuba, out of frustration with ads.</span><span>Play a little. Then go outside.</span></footer>
+</div>
+
+<div class="player" id="player" hidden role="dialog" aria-modal="true" aria-labelledby="pname">
+  <div class="bar"><b id="pname">Game</b><button type="button" id="pclose">Close</button></div>
+  <iframe id="frame" title="Game" allow="fullscreen"></iframe>
+</div>
+
+<script>
+'use strict';
+// Spider's symbol generator, for the mark after the headline
+const TAU = Math.PI * 2, f2 = n => Math.round(n * 100) / 100;
+function mulberry(seed){ let t = seed >>> 0; return () => { t += 0x6d2b79f5; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+const place = (pts, a, cx, cy) => pts.map(([x, y]) => `${f2(cx + x * Math.cos(a) - y * Math.sin(a))} ${f2(cy + x * Math.sin(a) + y * Math.cos(a))}`);
+const sample = (n, fn) => Array.from({length: n}, (_, i) => fn((i / n) * TAU));
+const poly = pts => 'M' + pts.join('L') + 'Z';
+const SH = {circle: s => sample(48, t => [s * Math.cos(t), s * Math.sin(t)]), lens: (s, w = .55) => sample(48, t => [s * Math.cos(t), s * w * Math.sin(t) * Math.abs(Math.sin(t))]), drop: (s, w = .62) => sample(56, t => [s * Math.cos(t), s * w * Math.sin(t) * ((1 + Math.cos(t)) / 2) ** .9])};
+function symbol(seed, c){
+  const r = mulberry(seed), rf = (a, b) => a + r() * (b - a), pick = a => a[Math.floor(r() * a.length)], out = [];
+  if (r() < .5) { const sh = pick(['circle', 'lens', 'drop']), n = pick([3, 4, 5, 6]), d = rf(2, 3.6), s = Math.min(rf(4.6, 6.2), 11 - d), rot = rf(0, TAU), o = rf(.4, .55);
+    for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; out.push(`<path d="${poly(place(SH[sh](s), a, 12 + d * Math.cos(a), 12 + d * Math.sin(a)))}" fill="${c}" fill-opacity="${o * 1.35}"/>`); } }
+  else { const sh = pick(['lens', 'drop']), n = Math.floor(rf(6, 12)), off = rf(.6, 2.2), len = Math.min(rf(4, 5.2), (11 - off) / 2), rot = rf(0, TAU), o = rf(.3, .42);
+    for (let i = 0; i < n; i++) { const a = rot + i * TAU / n, cc = off + len; out.push(`<path d="${poly(place(SH[sh](len, .48), a, 12 + cc * Math.cos(a), 12 + cc * Math.sin(a)))}" fill="${c}" fill-opacity="${o * 1.4}"/>`); }
+    out.push(`<circle cx="12" cy="12" r="${f2(rf(1, 1.8))}" fill="${c}"/>`); }
+  return `<svg viewBox="0 0 24 24">${out.join('')}</svg>`;
+}
+const INKS = ['#FF4F00', '#002FA7', '#0B6E4F', '#5B3FD1', '#D7263D', '#1E1E1E'];
+let seed = 1 + Math.floor(Math.random() * 9000), k = 0;
+const mark = document.getElementById('mark');
+const tick = () => { mark.innerHTML = symbol(seed++, INKS[k++ % INKS.length]); };
+tick();
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!still) setInterval(tick, 1600);
+
+// the countdown on the third card, so the idea reads at a glance
+let n = 20; const cnt = document.getElementById('count');
+if (!still) setInterval(() => { n = n <= 0 ? 20 : n - 1; cnt.textContent = n || 'Done'; }, 1000);
+
+// the player
+const player = document.getElementById('player'), frame = document.getElementById('frame');
+let opener = null;
+document.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
+  opener = b;
+  document.getElementById('pname').textContent = b.dataset.name;
+  player.classList.toggle('wide', b.dataset.game === 'spider');
+  frame.src = 'games/' + b.dataset.game + '.html';
+  player.hidden = false; document.body.style.overflow = 'hidden';
+  document.getElementById('pclose').focus();
+});
+function closePlayer(){ player.hidden = true; frame.src = 'about:blank'; document.body.style.overflow = ''; if (opener) opener.focus(); }
+document.getElementById('pclose').onclick = closePlayer;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !player.hidden) closePlayer(); });
+</script>

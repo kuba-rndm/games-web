@@ -1,0 +1,353 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<title>Paper Blocks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* A well of paper: hold and next sit above it, the two buttons below sit under the thumb. */
+:root{
+  --paper:#F2F0EC; --deep:#E5E2DC; --ink:#1E1E1E; --muted:#86837D; --card:#FFFFFF; --hot:#FF4F00;
+  --font:'Bricolage Grotesque',ui-rounded,system-ui,-apple-system,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:light;
+}
+html{box-sizing:border-box;height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{height:100%;margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:10px}
+#app{position:relative;height:100%;max-width:520px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto}
+.top{display:grid;grid-template-columns:64px 1fr 64px auto;align-items:center;gap:10px;padding:10px 12px 6px 16px}
+.mini{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mini span{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mini canvas{width:56px;height:36px}
+.score{display:flex;justify-content:center;gap:16px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.score b{display:block;font-size:17px;color:var(--ink);font-family:var(--font);letter-spacing:-.01em;text-transform:none;font-variant-numeric:tabular-nums}
+.pause{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+.well{position:relative;min-height:0;display:grid;place-items:center;padding:4px 8px}
+#cv{display:block;touch-action:none;border-radius:6px;background:var(--card);box-shadow:0 0 0 1px rgba(30,30,30,.08)}
+.foot{display:flex;gap:10px;padding:8px 16px 18px}
+.foot button{flex:1;height:52px;border-radius:16px;background:var(--deep);font-weight:600;font-size:16px}
+.foot button.hot{background:var(--ink);color:#fff}
+.hint{position:absolute;left:16px;right:16px;bottom:8px;margin:0;text-align:center;font-size:13px;color:var(--muted);pointer-events:none}
+.scrim{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px 22px;
+  background:rgba(242,240,236,.84);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.sheet{width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;animation:rise .35s cubic-bezier(.2,.85,.25,1)}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.sheet h2{margin:0;font-size:clamp(30px,8.6vw,40px);line-height:1.03;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+.sheet p{margin:0;font-size:17px;line-height:1.42;text-wrap:pretty}
+.sheet .sub{color:var(--muted);font-size:15px}
+.btn{height:54px;border-radius:16px;background:var(--deep);font-weight:600;font-size:17px}
+.btn.hot{background:var(--ink);color:#fff}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.pstats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pstats div{background:rgba(30,30,30,.05);border-radius:12px;padding:10px 12px}.pstats b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.pstats span{font-size:12px;color:#86837D}.pline{margin:4px 0 0!important;font-size:16px!important;line-height:1.4!important;min-height:4.2em;text-wrap:pretty}.pline span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#86837D;font-weight:600;margin-bottom:2px}
+</style>
+
+<div id="app">
+  <header class="top">
+    <div class="mini"><span>Hold</span><canvas id="hold" width="112" height="72"></canvas></div>
+    <div class="score"><div>Score<b id="sc">0</b></div><div>Lines<b id="ln">0</b></div><div>Level<b id="lv">1</b></div></div>
+    <div class="mini"><span>Next</span><canvas id="next" width="112" height="72"></canvas></div>
+    <button class="pause" id="pause" type="button" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="11" y="2" width="4" height="14" rx="1.5" fill="currentColor"/></svg></button>
+  </header>
+  <div class="well" id="well"><canvas id="cv" aria-label="Playfield"></canvas></div>
+  <div class="foot"><button id="bHold" type="button">Hold</button><button id="bDrop" class="hot" type="button">Drop</button></div>
+  <div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const COLS = 10;
+let ROWS = 20;   // fewer on short, wide screens: the well fills the width instead
+// seven pieces in the spot inks; each also has its own white mark so they read without colour
+const PIECES = {
+  I: {c: '#002FA7', m: 'bar',   s: [[0,1],[1,1],[2,1],[3,1]]},
+  O: {c: '#F2A900', m: 'dot',   s: [[1,0],[2,0],[1,1],[2,1]]},
+  T: {c: '#5B3FD1', m: 'tri',   s: [[1,0],[0,1],[1,1],[2,1]]},
+  S: {c: '#0B6E4F', m: 'ring',  s: [[1,0],[2,0],[0,1],[1,1]]},
+  Z: {c: '#D7263D', m: 'cross', s: [[0,0],[1,0],[1,1],[2,1]]},
+  J: {c: '#1E1E1E', m: 'sq',    s: [[0,0],[0,1],[1,1],[2,1]]},
+  L: {c: '#FF4F00', m: 'plus',  s: [[2,0],[0,1],[1,1],[2,1]]},
+};
+const NUDGES = [
+  'You cleared {l} lines. Your inbox has rows too, and they do not fall on their own.',
+  '{t} of stacking. Stand up, roll your shoulders, look out of a window.',
+  'Nice packing. Somewhere there is a suitcase or a dishwasher that would appreciate the skill.',
+  'Score {s}. Real bricks take longer, but you can live in them.',
+  'The pieces will keep falling forever. You get to decide when you stop watching.',
+  'That was a good one to stop on.',
+];
+
+/* ---------------- saved ---------------- */
+const KEY = 'paperblocks.v1';
+let saved = {best: 0, games: 0, lines: 0, nudge: 0, game: null};
+try { Object.assign(saved, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const storeLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+const store = () => { saved.updated = Date.now(); storeLocal(); cloudSave(); };
+/* ---------------- cloud save: signed-in claude.ai viewers keep progress across devices and restarts ----------------
+   One small private document per player. Written a few seconds after a change, and right away when the app
+   goes to the background; skipped when nothing changed. Browser storage stays as a fallback. */
+const CLOUD = {ref: null, timer: 0, busy: false, again: false, last: ''};
+function cloudSave(){ if (CLOUD.ref) { clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudPush, 3000); } }
+async function cloudPush(){
+  if (!CLOUD.ref) return;
+  clearTimeout(CLOUD.timer); CLOUD.timer = 0;
+  if (CLOUD.busy) { CLOUD.again = true; return; }
+  const body = JSON.stringify(cloudBody());
+  if (body === CLOUD.last) return;
+  CLOUD.busy = true;
+  try { await CLOUD.ref.set(JSON.parse(body)); CLOUD.last = body; }
+  catch (e) { if (!e || e.code !== 'unavailable' && e.code !== 'resource_exhausted') CLOUD.ref = null; }
+  CLOUD.busy = false;
+  if (CLOUD.again) { CLOUD.again = false; cloudPush(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && CLOUD.timer) cloudPush(); });
+addEventListener('pagehide', () => { if (CLOUD.timer) cloudPush(); });
+async function initCloud(name, apply){
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const ref = db.doc('data/users/' + uid + '/' + name), snap = await ref.get();
+    const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : null;
+    // the newer copy wins: the cloud one replaces this device's, or this device's goes up
+    if (d && d.saved && (d.updated || 0) > (saved.updated || 0)) { Object.assign(saved, d.saved); saved.updated = d.updated; storeLocal(); apply(); }
+    CLOUD.ref = ref; cloudPush();
+  } catch {}
+}
+const cloudBody = () => ({saved, updated: saved.updated || 0});
+
+
+/* ---------------- state ---------------- */
+let G = null, bag = [];
+const nextFromBag = () => { if (!bag.length) { bag = Object.keys(PIECES); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } } return bag.pop(); };
+function newGame(restore){
+  G = restore ? Object.assign({}, restore, {cur: null}) : {board: Array.from({length: ROWS}, () => Array(COLS).fill(null)), score: 0, lines: 0, level: 1, hold: null, next: nextFromBag(), ms: 0};
+  while (G.board.length > ROWS) G.board.shift();
+  while (G.board.length < ROWS) G.board.unshift(Array(COLS).fill(null));
+  G.state = 'play'; G.canHold = true; G.drop = 0; G.flash = null; G.lock = 0;
+  if (!G.next) G.next = nextFromBag();
+  spawn(); hud();
+}
+const cells = p => p.cells.map(([x, y]) => [x + p.x, y + p.y]);
+const fits = (p, b = G.board) => cells(p).every(([x, y]) => x >= 0 && x < COLS && y < ROWS && (y < 0 || !b[y][x]));
+function spawn(type){
+  const k = type || G.next; if (!type) G.next = nextFromBag();
+  G.cur = {k, cells: PIECES[k].s.map(c => c.slice()), x: 3, y: -1};
+  if (!fits(G.cur)) { G.cur.y = -2; if (!fits(G.cur)) return over(); }
+}
+function rotate(dir = 1){
+  const p = G.cur, size = p.k === 'I' ? 4 : 3;
+  if (p.k === 'O') return;
+  const rc = p.cells.map(([x, y]) => dir > 0 ? [size - 1 - y, x] : [y, size - 1 - x]);
+  for (const [dx, dy] of [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0]]) {        // simple wall kicks
+    const t = Object.assign({}, p, {cells: rc, x: p.x + dx, y: p.y + dy});
+    if (fits(t)) { G.cur = t; G.lock = Math.min(G.lock, 0.3); return; }
+  }
+}
+function move(dx){ const t = Object.assign({}, G.cur, {x: G.cur.x + dx}); if (fits(t)) { G.cur = t; G.lock = Math.min(G.lock, 0.3); return true; } return false; }
+function fall(){ const t = Object.assign({}, G.cur, {y: G.cur.y + 1}); if (fits(t)) { G.cur = t; return true; } return false; }
+function ghostY(){ let y = G.cur.y; while (fits(Object.assign({}, G.cur, {y: y + 1}))) y++; return y; }
+function hardDrop(){ const y = ghostY(); G.score += (y - G.cur.y) * 2; G.cur.y = y; settle(); }
+function settle(){
+  for (const [x, y] of cells(G.cur)) { if (y < 0) return over(); G.board[y][x] = G.cur.k; }
+  const full = G.board.map((r, i) => r.every(Boolean) ? i : -1).filter(i => i >= 0);
+  if (full.length) {
+    G.flash = {rows: full, t: 0};
+    G.score += [0, 100, 300, 500, 800][full.length] * G.level;
+    G.lines += full.length; saved.lines += full.length;
+    G.level = 1 + Math.floor(G.lines / 10);
+  }
+  G.canHold = true; G.cur = null; G.lock = 0;
+  if (!full.length) spawn();
+  G.placed = (G.placed || 0) + 1;
+  hud(); persist();
+  if (G.placed % 100 === 0) { G.state = 'paused'; breather(`${G.placed} pieces placed · ${fmt(G.ms)}`, 'Keep stacking', () => { G.state = 'play'; run(); }); }
+}
+function clearRows(){
+  const rows = G.flash.rows;
+  G.board = G.board.filter((_, i) => !rows.includes(i));
+  while (G.board.length < ROWS) G.board.unshift(Array(COLS).fill(null));
+  G.flash = null; spawn();
+}
+function hold(){
+  if (!G.canHold || !G.cur || G.state !== 'play') return;
+  const k = G.cur.k; if (G.hold) spawn(G.hold); else spawn(); G.hold = k; G.canHold = false; hud();
+}
+const speed = () => Math.max(0.05, 0.8 * Math.pow(0.85, G.level - 1)) * (20 / ROWS) * 1.1;   // seconds per row, slower in a shorter well
+
+function step(dt){
+  G.ms += dt * 1000;
+  if (G.flash) { if ((G.flash.t += dt) > 0.22) clearRows(); return; }
+  if (!G.cur) return;
+  G.drop += dt * (G.soft ? 12 : 1);
+  if (G.drop >= speed()) { G.drop = 0; if (!fall()) { G.lock += speed(); } else G.lock = 0; }
+  if (!fits(Object.assign({}, G.cur, {y: G.cur.y + 1}))) { if ((G.lock += dt) > 0.5) settle(); }
+}
+
+/* ---------------- drawing ---------------- */
+const cv = $('#cv'), cx = cv.getContext('2d');
+let CELL = 24, DPR = 1;
+function measure(){
+  const w = $('#well').getBoundingClientRect();
+  // fill the width first; the well gets as many rows as fit (18 to 20), decided once so a game never changes shape
+  CELL = Math.floor(($('#app').clientWidth - 16) / COLS);     // the app's width, not the well's: the canvas itself can stretch the well
+  if (!measure.rows) { ROWS = Math.max(18, Math.min(20, Math.floor((w.height - 8) / CELL))); measure.rows = ROWS; }
+  CELL = Math.max(10, Math.floor(Math.min(CELL, (w.height - 8) / ROWS)));
+  DPR = Math.min(2, devicePixelRatio || 1);
+  cv.width = COLS * CELL * DPR; cv.height = ROWS * CELL * DPR; cv.style.width = COLS * CELL + 'px'; cv.style.height = ROWS * CELL + 'px';
+}
+function block(c, x, y, size, k, alpha = 1){
+  const p = PIECES[k], g = size * .06;
+  c.globalAlpha = alpha; c.fillStyle = p.c; c.beginPath(); c.roundRect(x + g, y + g, size - g * 2, size - g * 2, size * .12); c.fill();
+  c.fillStyle = c.strokeStyle = k === 'O' ? 'rgba(30,30,30,.55)' : 'rgba(255,255,255,.85)';
+  const m = x + size / 2, n = y + size / 2, r = size * .17;
+  c.beginPath();
+  if (p.m === 'dot') { c.arc(m, n, r * .8, 0, 7); c.fill(); }
+  else if (p.m === 'bar') c.fillRect(m - r * 1.3, n - r * .35, r * 2.6, r * .7);
+  else if (p.m === 'ring') { c.lineWidth = size * .07; c.arc(m, n, r, 0, 7); c.stroke(); }
+  else if (p.m === 'tri') { c.moveTo(m, n - r * 1.1); c.lineTo(m + r, n + r * .7); c.lineTo(m - r, n + r * .7); c.fill(); }
+  else if (p.m === 'sq') c.fillRect(m - r * .8, n - r * .8, r * 1.6, r * 1.6);
+  else if (p.m === 'plus') { c.fillRect(m - r * 1.1, n - r * .3, r * 2.2, r * .6); c.fillRect(m - r * .3, n - r * 1.1, r * .6, r * 2.2); }
+  else if (p.m === 'cross') { c.save(); c.translate(m, n); c.rotate(Math.PI / 4); c.fillRect(-r * 1.1, -r * .3, r * 2.2, r * .6); c.fillRect(-r * .3, -r * 1.1, r * .6, r * 2.2); c.restore(); }
+  c.globalAlpha = 1;
+}
+function draw(){
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+  cx.fillStyle = 'rgba(30,30,30,.07)';
+  for (let y = 1; y < ROWS; y++) for (let x = 1; x < COLS; x++) cx.fillRect(x * CELL - 1, y * CELL - 1, 2, 2);
+  G.board.forEach((r, y) => r.forEach((k, x) => { if (k) block(cx, x * CELL, y * CELL, CELL, k); }));
+  if (G.flash) { cx.fillStyle = `rgba(255,255,255,${0.85 * (1 - G.flash.t / 0.22) + 0.15})`; for (const y of G.flash.rows) cx.fillRect(0, y * CELL, COLS * CELL, CELL); }
+  if (G.cur) {
+    const gy = ghostY();
+    for (const [x, y] of G.cur.cells) if (y + gy >= 0) { cx.strokeStyle = PIECES[G.cur.k].c; cx.globalAlpha = .45; cx.lineWidth = 2; cx.strokeRect((x + G.cur.x) * CELL + 3, (y + gy) * CELL + 3, CELL - 6, CELL - 6); cx.globalAlpha = 1; }
+    for (const [x, y] of cells(G.cur)) if (y >= 0) block(cx, x * CELL, y * CELL, CELL, G.cur.k);
+  }
+}
+function mini(id, k){
+  const c = $('#' + id).getContext('2d'); c.clearRect(0, 0, 112, 72); if (!k) return;
+  const s = PIECES[k].s, xs = s.map(a => a[0]), ys = s.map(a => a[1]), size = 22;
+  const ox = (112 - (Math.max(...xs) - Math.min(...xs) + 1) * size) / 2 - Math.min(...xs) * size, oy = (72 - (Math.max(...ys) - Math.min(...ys) + 1) * size) / 2 - Math.min(...ys) * size;
+  for (const [x, y] of s) block(c, ox + x * size, oy + y * size, size, k, id === 'hold' && G && !G.canHold ? .35 : 1);
+}
+function hud(){ $('#sc').textContent = G.score.toLocaleString('en'); $('#ln').textContent = G.lines; $('#lv').textContent = G.level; mini('next', G.next); mini('hold', G.hold); }
+
+
+/* ---------------- breaks: every ten minutes or so, a pause with a nudge and a fact ---------------- */
+const FACTS = [["space", "On Mars, sunsets are blue."], ["physics", "Sound travels about four times faster in water than in air."], ["dinosaur", "Stegosaurus had a brain roughly the size of a walnut."], ["animal", "A group of flamingos is called a flamboyance."], ["life hack", "Phone nearly dead? Airplane mode lets it charge noticeably faster."], ["random", "The dot over a lowercase i is called a tittle."], ["fun", "You're about a centimetre taller in the morning than at night."], ["space", "About 1.3 million Earths would fit inside the Sun."], ["physics", "Moonlight takes about 1.3 seconds to reach your eyes."], ["dinosaur", "The real Velociraptor was about the size of a turkey."], ["animal", "Cows have best friends and get stressed when they're separated."], ["life hack", "A squeeze of lemon on a cut avocado slows it turning brown."], ["random", "Botanically, bananas are berries and strawberries aren't."], ["fun", "Your heart beats around 100,000 times a day."], ["space", "A day on Venus (243 Earth days) is longer than its year (225)."], ["physics", "A rainbow is a full circle. The ground hides the bottom half."], ["dinosaur", "The first dinosaur ever named was Megalosaurus, in 1824."], ["animal", "Wombats produce cube-shaped poop."], ["life hack", "Lay a wooden spoon across a pot to keep it from boiling over."], ["random", "The smell after rain has a name: petrichor."], ["fun", "Fingernails grow a little faster on your dominant hand."], ["space", "The Moon drifts about 3.8 cm further from Earth every year."], ["physics", "Bananas are very slightly radioactive, thanks to their potassium."], ["dinosaur", "Dinosaurs lived on every continent, Antarctica included."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["life hack", "Want an avocado ripe faster? Put it in a paper bag with a banana."], ["random", "Oxford University is older than the Aztec Empire."], ["fun", "Humans are the only animals known to blush."], ["space", "A teaspoon of neutron star would weigh around a billion tonnes."], ["physics", "Ice floats because water expands when it freezes."], ["dinosaur", "The crater that asteroid left, Chicxulub, is about 180 km wide."], ["animal", "Crows remember human faces and can hold a grudge for years."], ["life hack", "A slice of bread in the container keeps brown sugar soft."], ["random", "The # symbol is properly called an octothorpe."], ["fun", "Your eyes can tell apart around a million colours."], ["space", "Space is silent. There is no air to carry sound."], ["physics", "Light takes about 100,000 years to cross the Milky Way."], ["dinosaur", "Spinosaurus had a paddle-shaped tail for swimming."], ["animal", "Honeybees tell each other where flowers are by dancing."], ["life hack", "Chill a bottle fast in a bucket of ice, water and a handful of salt."], ["random", "There's a village in Norway called Hell. It freezes over every winter."], ["fun", "Your brain uses about a fifth of your body's energy."], ["space", "Uranus spins on its side, tilted about 98 degrees."], ["physics", "Time passes a tiny bit faster on a mountain top than at sea level."], ["dinosaur", "Argentinosaurus may have weighed as much as ten elephants."], ["animal", "Elephants can't jump."], ["life hack", "Frozen grapes cool a drink without watering it down."], ["random", "The man who designed the Pringles can was buried in one."]];
+const BREAK_LINES = [
+  'About ten minutes in. A good moment to look up, stretch and drink some water.',
+  'Short break. Roll your shoulders back and look at something far away for a bit.',
+  'You have been at it a while. Stand up for a minute; the game will wait.',
+  'Is there a message you meant to send someone today? Now is a good time.',
+  'Open a window, take three slow breaths, then decide whether to go on.',
+  'This is a fine place to stop, too. Nothing is lost if you do.',
+];
+function breather(eyebrow, goLabel, onGo){
+  const n = saved.breaks = (saved.breaks || 0) + 1, [cat, fact] = FACTS[(n * 7) % FACTS.length]; store();
+  sheet(`<span class="eyebrow">${eyebrow}</span><h2>${BREAK_LINES[(n - 1) % BREAK_LINES.length]}</h2>
+    <p class="sub">A ${cat} fact while you are here:</p><p>${fact}</p>
+    <button class="btn hot" id="kGo" type="button">${goLabel}</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kGo: () => { closeSheet(); onGo(); }, kBye: bye});
+}
+
+/* ---------------- loop ---------------- */
+let raf = 0, prev = 0;
+function frame(now){ const dt = Math.min(1 / 30, (now - prev) / 1000 || 0); prev = now; if (G.state === 'play') step(dt); draw(); raf = G.state === 'play' ? requestAnimationFrame(frame) : 0; }
+function run(){ if (!raf) { prev = performance.now(); raf = requestAnimationFrame(frame); } }
+
+/* ---------------- input: tap rotates, drag moves, flick down drops ---------------- */
+let touch = null;
+cv.addEventListener('pointerdown', e => { if (G.state !== 'play') return; try { cv.setPointerCapture(e.pointerId); } catch {} touch = {x: e.clientX, y: e.clientY, t: performance.now(), mx: 0, my: 0, moved: false}; });
+cv.addEventListener('pointermove', e => {
+  if (!touch || G.state !== 'play' || !G.cur) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+  while (dx - touch.mx * CELL > CELL * .8) { move(1); touch.mx++; touch.moved = true; }
+  while (dx - touch.mx * CELL < -CELL * .8) { move(-1); touch.mx--; touch.moved = true; }
+  G.soft = dy > CELL * 1.5 && Math.abs(dy) > Math.abs(dx); if (G.soft) touch.moved = true;
+});
+cv.addEventListener('pointerup', e => {
+  if (!touch || G.state !== 'play') { touch = null; return; }
+  const dy = e.clientY - touch.y, dt = performance.now() - touch.t;
+  if (G.cur && dy > CELL * 3 && dt < 250) hardDrop();                       // a quick flick down
+  else if (!touch.moved && G.cur) rotate(e.clientX - cv.getBoundingClientRect().left < CELL * COLS * .3 ? -1 : 1);   // left third turns the other way
+  G.soft = false; touch = null;
+});
+cv.addEventListener('pointercancel', () => { touch = null; G.soft = false; });
+$('#bHold').onclick = () => { hold(); };
+$('#bDrop').onclick = () => { if (G.state === 'play' && G.cur) hardDrop(); };
+addEventListener('keydown', e => {
+  if (!G || G.state !== 'play' || !G.cur) return;
+  const k = e.key;
+  if (k === 'ArrowLeft') move(-1); else if (k === 'ArrowRight') move(1); else if (k === 'ArrowUp' || k === 'x') rotate(1); else if (k === 'z') rotate(-1);
+  else if (k === 'ArrowDown') { if (fall()) G.score++; } else if (k === ' ') hardDrop(); else if (k === 'c' || k === 'Shift') hold(); else return;
+  e.preventDefault(); hud();
+});
+
+/* ---------------- saving ---------------- */
+function persist(){ if (G && G.state !== 'over') { saved.game = {board: G.board, score: G.score, lines: G.lines, level: G.level, hold: G.hold, next: G.next, ms: Math.round(G.ms), placed: G.placed || 0}; store(); } }
+addEventListener('pagehide', persist);
+
+/* ---------------- sheets ---------------- */
+function sheet(html, actions){ const s = $('#sheet'); s.innerHTML = html; for (const [id, fn] of Object.entries(actions)) s.querySelector('#' + id).onclick = fn; $('#scrim').hidden = false; }
+const closeSheet = () => { $('#scrim').hidden = true; };
+const fmt = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s} seconds` : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`; };
+function startSheet(){
+  const g = saved.game;
+  sheet(`<span class="eyebrow">Paper Blocks</span><h2>Fill the rows. They clear.</h2>
+    <p>Drag left or right to move. Tap to turn (tap the left side to turn the other way). Flick down or press Drop to drop. Hold keeps a piece for later.</p>
+    ${saved.games ? `<p class="sub">Best ${saved.best.toLocaleString('en')} · ${saved.lines} lines in ${saved.games} game${saved.games === 1 ? '' : 's'} · ${fmt(saved.time || 0)} played</p>` : ''}
+    ${g ? `<button class="btn hot" id="kRes" type="button">Continue · ${g.score.toLocaleString('en')} points</button><button class="btn" id="kNew" type="button">New game</button>`
+        : '<button class="btn hot" id="kNew" type="button">Play</button>'}`,
+    Object.assign({kNew: () => { saved.game = null; store(); closeSheet(); newGame(); run(); }}, g ? {kRes: () => { closeSheet(); newGame(g); run(); }} : {}));
+}
+function over(){
+  G.state = 'over'; G.cur = null; saved.games++; saved.game = null; saved.time = (saved.time || 0) + G.ms;
+  const best = G.score > saved.best; if (best) saved.best = G.score;
+  const line = NUDGES[saved.nudge++ % NUDGES.length].replace('{l}', G.lines).replace('{t}', fmt(G.ms)).replace('{s}', G.score.toLocaleString('en')); store();
+  setTimeout(() => sheet(`<span class="eyebrow">${G.score.toLocaleString('en')} points · ${G.lines} lines · ${fmt(G.ms)}${best ? ' · new best' : ''}</span><h2>${line}</h2>
+    <button class="btn hot" id="kAgain" type="button">Play again</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kAgain: () => { closeSheet(); newGame(); run(); }, kBye: bye}), 400);
+}
+
+/* ---------------- pause: this game's numbers and all-time numbers, with a rotating nudge or fact ---------------- */
+const PAUSE_LINES = ["Paused. The shapes will wait, but the kettle won't boil itself.", "Look up from the screen. Find the furthest thing you can see and look at it for a bit.", "Your thumbs did a lot of work. Shake your hands out.", "Good moment to refill your water glass.", "If someone is in the room with you, now is a nice time to say something to them.", "Unclench your jaw. Most people clench it while playing and never notice.", "Drop your shoulders. They have been creeping up towards your ears.", "Stand up, stretch, sit back down. Ten seconds, tops.", "Is it dark yet? Have a quick look outside.", "Breathe out slower than you breathe in. Twice.", "The game remembers where you are. You can safely leave it here.", "A walk to the window counts as a walk.", "Your eyes would like twenty seconds of something green or far away.", "Text someone you haven't talked to in a while. The game can wait.", "Pausing is a skill. You just used it.", "Quick check: hungry, thirsty or tired? Sort that out first.", "Write down one thing you want to do tomorrow.", "Roll your neck slowly, left, then right.", "If it's late, this is a perfectly good place to stop for today.", "Put on a song you like and do nothing else for its whole length.", "Your phone isn't the only battery that runs low.", "Think of a game you could play with an actual person tonight.", "Wiggle your toes. It sounds silly and it helps.", "The best score today might be an early night.", "Close your eyes for five slow breaths.", "Tidy one small thing within arm's reach.", "Sit up, or better, stand up for a minute.", "Have you eaten anything green today?", "Open a window for a minute of fresh air.", "Pick one thing you'd rather be doing. Is it a bigger thing than this?", "That game was long enough to call your mum. Just saying.", "That game was long enough to water every plant you own.", "That game took about as long as doing the dishes.", "That game was long enough to drink a big glass of water. Did you?", "That book you bought: a game's worth of time is about ten pages of it.", "There's a dinner in your fridge you could have started by now.", "You wanted an early night. That game came out of it.", "The game will still be here tomorrow. Today's sunset won't.", "You spent that game bent over your phone. How's your back?", "You sat through a whole game. Standing up takes one second.", "Clearing your desk takes about as long as a game, and it stays clear.", "That was a podcast episode's worth of time. Was the game better?", "Well played. Would you rather have played something with people?", "That game was long enough to tidy one drawer for good.", "You've earned a break. Another round isn't one.", "You barely blinked that whole game. Close your eyes for ten seconds.", "One finger did all the work that game. Give the rest of you a turn.", "Did you drink anything during that game? Now's good.", "The sky changed while you played. Go and have a look before it's dark.", "A short nap would have recharged you more than that game did."];
+const PAUSE_NEW = [["space", "A day on Venus is longer than its year."], ["space", "Light from the Sun takes about eight minutes to reach Earth."], ["space", "Footprints on the Moon could last millions of years, because there is no wind to blow them away."], ["space", "Saturn is less dense than water."], ["space", "There are more trees on Earth than stars in the Milky Way."], ["space", "Some neutron stars spin hundreds of times a second."], ["animal", "Octopuses have three hearts."], ["animal", "Sea otters hold hands while they sleep so they don't drift apart."], ["animal", "A group of flamingos is called a flamboyance."], ["animal", "Crows can recognise individual human faces."], ["animal", "Koalas sleep for up to 20 hours a day."], ["animal", "Starfish have no brain."], ["physics", "Sound travels about four times faster in water than in air."], ["physics", "Bananas are slightly radioactive, thanks to their potassium."], ["physics", "A teaspoon of neutron star would weigh billions of tonnes."], ["physics", "Old windows are thicker at the bottom because of how the glass was made, not because glass flows."], ["random", "Honey found in ancient Egyptian tombs was still edible."], ["random", "The Eiffel Tower grows about 15 cm taller on hot summer days."], ["random", "Oxford University is older than the Aztec Empire."], ["random", "The shortest war on record lasted less than an hour."], ["random", "An ordinary fluffy cloud can weigh hundreds of tonnes."], ["dinosaur", "Birds are living dinosaurs."], ["dinosaur", "Tyrannosaurus lived closer in time to us than to Stegosaurus."], ["dinosaur", "Many dinosaurs had feathers, even ones that could not fly."], ["life hack", "Every 20 minutes, look at something 6 metres away for 20 seconds. Your eyes get a rest."], ["life hack", "A ten-minute walk after a meal helps your body handle the sugar."], ["life hack", "Charging your phone outside the bedroom makes it easier to fall asleep."], ["life hack", "Writing tomorrow's to-do list tonight helps you switch off."], ["fun", "A day on Mercury, sunrise to sunrise, lasts about 176 Earth days."], ["fun", "Wombats are the only animals known to make cube-shaped poop."]];
+let PAUSE_FACTS = null;   // filled on first use, once the break facts exist
+const clock = ms => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : `${m}:${String(s % 60).padStart(2, '0')}`; };
+let pauseRot = 0;
+function pauseInfo(cells){
+  clearInterval(pauseRot);
+  let k = Math.floor(Math.random() * 2000);
+  const say = () => {
+    const el = document.getElementById('pline'); if (!el) return clearInterval(pauseRot);
+    PAUSE_FACTS = PAUSE_FACTS || PAUSE_NEW.concat(FACTS.slice(0, 24));
+    const fact = k % 2, item = fact ? PAUSE_FACTS[(k >> 1) % PAUSE_FACTS.length] : PAUSE_LINES[(k >> 1) % PAUSE_LINES.length];
+    el.innerHTML = fact ? `<span>A ${item[0]} fact</span>${item[1]}` : `<span>Meanwhile</span>${item}`; k++;
+  };
+  setTimeout(() => { say(); pauseRot = setInterval(say, 7000); }, 0);
+  return `<div class="pstats">${cells.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><p class="pline" id="pline" aria-live="polite"></p>`;
+}
+
+function pauseSheet(){
+  if (!G || G.state !== 'play') return; G.state = 'paused'; persist();
+  sheet(`<span class="eyebrow">${G.score.toLocaleString('en')} points · paused</span><h2>Taking a break.</h2>${pauseInfo([[G.lines, 'lines this game'], [saved.lines, 'lines in total'], [clock(G.ms), 'this game'], [clock((saved.time || 0) + G.ms), 'played in total']])}
+    <button class="btn hot" id="kRes" type="button">Resume</button><button class="btn" id="kBye" type="button">Back to real life</button>`,
+    {kRes: () => { closeSheet(); G.state = 'play'; run(); }, kBye: bye});
+}
+function bye(){ if (G && G.state === 'play') G.state = 'paused'; persist(); sheet(`<h2>Good call.</h2><p>The pieces will wait mid-air. Go do something nice.</p><button class="btn" id="kBack" type="button">Back to the game</button>`, {kBack: startSheet}); }
+$('#pause').onclick = pauseSheet;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseSheet(); });
+addEventListener('resize', () => { measure(); if (G) draw(); });
+
+measure(); newGame(saved.game || undefined); G.state = 'paused'; draw(); startSheet();
+document.fonts && document.fonts.ready.then(() => { if (G) hud(); });
+initCloud('blocks', () => { if (G.state === 'paused' && $('#kNew')) { newGame(saved.game || undefined); G.state = 'paused'; draw(); startSheet(); } });
+</script>
